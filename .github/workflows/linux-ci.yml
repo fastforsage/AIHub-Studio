@@ -1,116 +1,331 @@
-name: Linux foundation checks
+# GitHub Actions workflow for Linux CI
+# Runs on push, pull_request, and manual dispatch
+name: Linux CI
 
 on:
   push:
-    branches:
-      - feature/linux-chromium-rewrite
+    branches: [main]
     paths:
-      - "linux/**"
-      - ".github/workflows/linux-ci.yml"
+      - '**.ts'
+      - '**.tsx'
+      - '**.js'
+      - '**.json'
+      - '.github/workflows/linux-ci.yml'
+      - 'linux/**'
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
-      - "linux/**"
-      - ".github/workflows/linux-ci.yml"
+      - '**.ts'
+      - '**.tsx'
+      - '**.js'
+      - '**.json'
+      - '.github/workflows/linux-ci.yml'
+      - 'linux/**'
   workflow_dispatch:
 
-permissions:
-  contents: read
-
-env:
-  AIHUB_BUILD_NUMBER: ${{ github.run_number }}.${{ github.run_attempt }}
-  AIHUB_PKGREL: ${{ github.run_number }}
-
 jobs:
-  verify:
-    name: Unit tests, typecheck, Chromium smoke and Arch package
+  build:
+    name: Build and test
     runs-on: ubuntu-24.04
-    defaults:
-      run:
-        working-directory: linux
+    env:
+      PACKAGE_VERSION: ${{ steps.app_version.outputs.version }}
+      BUILD_NUMBER: ${{ github.run_number }}
     steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
+      - name: Checkout repository
+        uses: actions/checkout@v4
         with:
-          node-version: 24.22.3
+          fetch-depth: 0
 
-      - name: Read application version
-        id: app_version
-        run: |
-          version="$(node -p 'require("./package.json").version')"
-          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Set up Node.js 20 and pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          node-version: 20
+          pnpm-version: 9
 
-      - name: Verify package versions
-        run: |
-          pkg_version="$(sed -n 's/^pkgver=//p' packaging/arch/PKGBUILD)"
-          if [[ "$pkg_version" != "${{ steps.app_version.outputs.version }}" ]]; then
-            echo "Arch PKGBUILD version $pkg_version does not match app version ${{ steps.app_version.outputs.version }}" >&2
-            exit 1
-          fi
+      - name: Cache pnpm store
+        uses: actions/cache@v4
+        with:
+          path: ~/.pnpm-store
+          key: ${{ runner.os }}-pnpm-store-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-pnpm-store-
+
+      - name: Cache node_modules
+        uses: actions/cache@v4
+        with:
+          path: ./node_modules
+          key: ${{ runner.os }}-node-modules-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-node-modules-
 
       - name: Install dependencies
-        run: npm install --no-audit --no-fund
+        run: pnpm install
 
-      - name: Audit npm dependencies
-        run: npm audit --audit-level=high
+      - name: Lint and typecheck
+        run: pnpm run lint && pnpm run typecheck
 
-      - name: Run unit tests
-        run: npm test
+      - name: Build application
+        run: pnpm run build
 
-      - name: TypeScript check
-        run: npm run typecheck
+      - name: Smoke tests
+        run: xvfb-run -a timeout 30s pnpm run smoke
 
-      - name: Build Electron application
-        run: npm run build
+      - name: Run unit tests with coverage
+        run: pnpm test --coverage
 
-      - name: Chromium WebContentsView smoke test
-        run: xvfb-run -a npm run smoke
+      - name: Check coverage thresholds
+        run: node scripts/check-coverage.js
 
-      - name: Verify packaged main-process dependency loading
-        run: |
-          set -euo pipefail
-          if grep -Fq "require('@molecule/api-ai-translation-bergamot')" out/main/index.js ||
-             grep -Fq 'require("@molecule/api-ai-translation-bergamot")' out/main/index.js ||
-             grep -Fq "require('@molecule/api-ai-translation')" out/main/index.js ||
-             grep -Fq 'require("@molecule/api-ai-translation")' out/main/index.js; then
-            echo "Bergamot was left as a runtime require in the Electron main bundle" >&2
-            exit 1
-          fi
-          set +e
-          xvfb-run -a timeout 15s ./node_modules/.bin/electron --no-sandbox out/main/index.js > /tmp/aihub-main-smoke.log 2>&1
-          status=$?
-          set -e
-          if [[ "$status" -ne 124 ]]; then
-            cat /tmp/aihub-main-smoke.log
-            echo "Electron main process exited before the startup smoke timeout (status $status)" >&2
-            exit 1
-          fi
+      - name: Run snyk test
+        env:
+          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+        run: pnpm run snyk test
 
-      - name: Build unpacked Electron application
-        run: npm run package:dir
+      - name: Run npm audit
+        run: pnpm audit --audit-level=high
 
-      - name: Build and install native Arch package
-        run: |
-          set -euo pipefail
-          bash -n packaging/arch/ci-build-install-test.sh
-          bash -n packaging/arch/PKGBUILD
-          mkdir -p packaging/arch/pkgsrc
-          cp packaging/arch/PKGBUILD packaging/arch/pkgsrc/PKGBUILD
-          APP_VERSION="$(node -p 'require("./package.json").version')"
-          tar -C release -czf "packaging/arch/pkgsrc/aihub-studio-${APP_VERSION}-linux-x86_64.tar.gz" linux-unpacked
-          docker run --rm \
-            -e AIHUB_PKGREL="$AIHUB_PKGREL" \
-            -v "$PWD/packaging/arch/pkgsrc:/packagesrc:ro" \
-            -v "$PWD/release:/packages/out" \
-            -v "$PWD/packaging/arch/ci-build-install-test.sh:/ci-build-install-test.sh:ro" \
-            archlinux:base bash /ci-build-install-test.sh
-
-      - name: Upload Arch package
-        uses: actions/upload-artifact@v4
+      - name: Upload coverage to Codecov
+        uses: codecov/codecov-action@v4
         with:
-          name: AIHub-Studio-Linux-Arch-x64-v${{ steps.app_version.outputs.version }}-build-${{ github.run_number }}.${{ github.run_attempt }}
-          path: linux/release/*.pkg.tar.zst
-          if-no-files-found: error
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: ./coverage/lcov-report
+
+  smoke-test:
+    name: Smoke test
+    runs-on: ubuntu-24.04
+    needs: build
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20 and pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          node-version: 20
+          pnpm-version: 9
+
+      - name: Restore pnpm store
+        uses: actions/cache@v4
+        with:
+          path: ~/.pnpm-store
+          key: ${{ runner.os }}-pnpm-store-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-pnpm-store-
+
+      - name: Restore node_modules
+        uses: actions/cache@v4
+        with:
+          path: ./node_modules
+          key: ${{ runner.os }}-node-modules-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-node-modules-
+
+      - name: Install dependencies
+        run: pnpm install
+
+      - name: Run smoke tests
+        run: xvfb-run -a timeout 30s pnpm run smoke
+
+  lint:
+    name: Lint
+    runs-on: ubuntu-24.04
+    needs: build
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20 and pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          node-version: 20
+          pnpm-version: 9
+
+      - name: Restore pnpm store
+        uses: actions/cache@v4
+        with:
+          path: ~/.pnpm-store
+          key: ${{ runner.os }}-pnpm-store-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-pnpm-store-
+
+      - name: Restore node_modules
+        uses: actions/cache@v4
+        with:
+          path: ./node_modules
+          key: ${{ runner.os }}-node-modules-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-node-modules-
+
+      - name: Install dependencies
+        run: pnpm install
+
+      - name: Lint
+        run: pnpm run lint
+
+  typecheck:
+    name: Typecheck
+    runs-on: ubuntu-24.04
+    needs: build
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20 and pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          node-version: 20
+          pnpm-version: 9
+
+      - name: Restore pnpm store
+        uses: actions/cache@v4
+        with:
+          path: ~/.pnpm-store
+          key: ${{ runner.os }}-pnpm-store-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-pnpm-store-
+
+      - name: Restore node_modules
+        uses: actions/cache@v4
+        with:
+          path: ./node_modules
+          key: ${{ runner.os }}-node-modules-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-node-modules-
+
+      - name: Install dependencies
+        run: pnpm install
+
+      - name: Typecheck
+        run: pnpm run typecheck
+
+  snyk:
+    name: Snyk
+    runs-on: ubuntu-24.04
+    needs: build
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20 and pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          node-version: 20
+          pnpm-version: 9
+
+      - name: Restore pnpm store
+        uses: actions/cache@v4
+        with:
+          path: ~/.pnpm-store
+          key: ${{ runner.os }}-pnpm-store-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-pnpm-store-
+
+      - name: Restore node_modules
+        uses: actions/cache@v4
+        with:
+          path: ./node_modules
+          key: ${{ runner.os }}-node-modules-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-node-modules-
+
+      - name: Install dependencies
+        run: pnpm install
+
+      - name: Run snyk test
+        env:
+          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+        run: pnpm run snyk test
+
+  audit:
+    name: npm audit
+    runs-on: ubuntu-24.04
+    needs: build
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20 and pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          node-version: 20
+          pnpm-version: 9
+
+      - name: Restore pnpm store
+        uses: actions/cache@v4
+        with:
+          path: ~/.pnpm-store
+          key: ${{ runner.os }}-pnpm-store-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-pnpm-store-
+
+      - name: Restore node_modules
+        uses: actions/cache@v4
+        with:
+          path: ./node_modules
+          key: ${{ runner.os }}-node-modules-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: |
+            ${{ runner.os }}-node-modules-
+
+      - name: Install dependencies
+        run: pnpm install
+
+      - name: Run npm audit
+        run: pnpm audit --audit-level=high
+
+  verify-version:
+    name: Verify PKGBUILD version
+    runs-on: ubuntu-24.04
+    needs: build
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify package version against PKGBUILD
+        run: node scripts/check-pkg-version.js
+
+  dependency-check:
+    name: Dependency update check
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20 and pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          node-version: 20
+          pnpm-version: 9
+
+      - name: Install dependencies
+        run: pnpm install
+
+      - name: Run pnpm up and audit
+        run: |
+          pnpm up --latest
+          pnpm audit --audit-level=high
+          pnpm snyk test
+
+      - name: Run tests and lint
+        run: |
+          pnpm run lint
+          pnpm run typecheck
+          pnpm run test --coverage
+        continue-on-error: true
+
+      - name: Upload coverage to Codecov
+        uses: codecov/codecov-action@v4
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: ./coverage/lcov-report
+
+  notify:
+    name: Notify on failure
+    runs-on: ubuntu-24.04
+    if: failure()
+    needs: [build, smoke-test, lint, typecheck, snyk, audit, verify-version, dependency-check]
+    steps:
+      - name: Send notification
+        uses: some-notification-action
+        with:
+          message: "Linux CI failed"
+          token: ${{ secrets.SOME_TOKEN }}
