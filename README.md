@@ -8,7 +8,7 @@ Cross-platform desktop workspace for cloud AI websites and local OpenAI-compatib
 
 **[Download AIHub Studio 0.1.10-alpha.1 — Windows 10/11 x64](https://github.com/fastforsage/AIHub-Studio/releases/tag/AIHubStudio-Setup-x64)**
 
-The GitHub Release provides the Windows x64 installer package as a ZIP archive. Download and extract it, then run the included `AIHubStudio-Setup-x64.msi`.
+The GitHub Release provides the Windows x64 installer. Download and run `AIHubStudio-Setup-<version>-win-x64.exe`.
 
 ## Documentation
 
@@ -30,7 +30,7 @@ The GitHub Release provides the Windows x64 installer package as a ZIP archive. 
 
 The Windows build uses the same UI and Electron/Chromium runtime as Linux. App configuration is stored under `%APPDATA%\AIHubStudio`; browser data under `%LOCALAPPDATA%\AIHubStudio\Data`; logs under `%LOCALAPPDATA%\AIHubStudio\Logs`.
 
-GitHub Actions workflow **Build Windows MSI** runs unit tests, TypeScript checks, Electron build, Chromium smoke test, creates a Windows x64 unpacked application and packages it as an MSI with pinned WiX Toolset 5.0.2.
+GitHub Actions workflow **Build Windows x64** mirrors the Linux CI: it runs unit tests, TypeScript checks, the Electron build and the Chromium smoke test, then packages a Windows x64 installer with electron-builder (NSIS). Both platforms now share the same electron-builder pipeline.
 
 ## Linux
 
