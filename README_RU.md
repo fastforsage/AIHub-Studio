@@ -1,28 +1,41 @@
-# AIHub Studio — Windows 10 x64
+# AIHub Studio — Windows 10/11 x64
 
-Ранняя desktop-оболочка для подключения к собственным AI-сервисам и удалённому Linux-серверу с GPU.
+Кроссплатформенная desktop-оболочка для облачных AI-сайтов и локальных OpenAI-совместимых моделей. Приложение построено на Electron + встроенный Chromium + React + TypeScript — тот же код, что и в Linux-версии.
 
 ## Статус
-Это прототип, а не полноценная IDE. Редактор исходного кода, встроенный терминал, менеджер проектов и собственный Docker API-клиент пока не реализованы.
+Это ранний прототип (alpha). Полноценный редактор кода, встроенный терминал, менеджер проектов и собственный Docker API-клиент пока не реализованы.
 
 ## Архитектура
-- Windows-клиент: desktop-приложение на PySide6.
-- Linux-сервер с GPU: FastAPI-агент для телеметрии AMD ROCm.
-- Dockhand и Open WebUI открываются через их веб-интерфейсы.
-- Адреса серверов задаются локально в настройках приложения. Приватные DNS-имена, IP-адреса и порты в репозитории не публикуются.
+- Общее приложение: Electron + Chromium + React + TypeScript (каталог `src/`).
+- Облачные AI-сайты открываются вкладками в едином рабочем пространстве с постоянным профилем Chromium и cookies.
+- Локальные модели подключаются через OpenAI-совместимые `/v1/models` и `/v1/chat/completions`.
+- Linux-сервер с GPU: отдельный FastAPI-агент телеметрии AMD ROCm (каталог `agent/`).
+- Адреса серверов задаются локально в настройках. Приватные DNS-имена, IP и порты в репозитории не публикуются.
 
-## Запуск и сборка
-- Для запуска из исходников нужен Python 3.11 x64: установите зависимости командой `pip install -r requirements.txt`, затем запустите `start_windows.bat`.
-- Для MSI откройте GitHub Actions → **Build Windows MSI** → **Run workflow**. После завершения скачайте artifact `AIHubStudio-Windows10-x64-MSI`.
-- Настройки Windows хранятся в `%APPDATA%\AIHubStudio\settings.json`.
+## Хранилище данных Windows
+- Конфигурация приложения: `%APPDATA%\AIHubStudio`.
+- Данные браузера: `%LOCALAPPDATA%\AIHubStudio\Data`.
+- Логи: `%LOCALAPPDATA%\AIHubStudio\Logs`.
+
+## Сборка Windows-установщика
+Сборка унифицирована с Linux и выполняется через electron-builder — отдельный WiX/MSI-тулчейн больше не используется.
+
+- Локально (из исходников нужен Node.js 24.x):
+  ```bash
+  npm install
+  npm run package:win
+  ```
+  Установщик появится в `release/AIHubStudio-Setup-<version>-win-x64.exe` (формат NSIS).
+  Для распакованного приложения без установщика: `npm run package:win:dir` → `release/win-unpacked/`.
+- В CI: GitHub Actions → workflow **Build Windows x64**. Он прогоняет unit-тесты, typecheck, Electron-сборку и Chromium smoke-тест, затем собирает установщик и публикует artifact `AIHub-Studio-Windows-x64-...`.
 
 ## Настройка серверов
 Во вкладке **Настройки** задаются протокол, DNS/IP и порт отдельно для:
 - Dockhand;
 - Open WebUI;
-- GPU мониторинга (Linux ROCm Agent).
+- GPU-мониторинга (Linux ROCm Agent).
 
-Для GPU Agent также задаётся Bearer Token. Не коммитьте локальный файл настроек, токены или пароли.
+Для GPU Agent также задаётся Bearer Token. Не коммитьте локальный файл настроек, токены и пароли.
 
 ## Безопасность
 GPU Agent должен быть доступен только по доверенной локальной сети или VPN. Не публикуйте его и Docker API напрямую в интернет.
@@ -39,6 +52,3 @@ uvicorn server:app --host 0.0.0.0 --port 8765
 ```
 
 Ограничьте доступ к порту агента правилами firewall.
-
-## Сборка MSI
-Подробности: [BUILD_MSI_RU.md](BUILD_MSI_RU.md). Сборка выполняется на Windows runner GitHub Actions с PyInstaller и WiX Toolset.
