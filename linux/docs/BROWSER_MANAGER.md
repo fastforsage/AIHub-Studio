@@ -19,6 +19,14 @@ Tabs for the same provider reuse its existing tab. Session profile data is store
 - Renderer does not receive Node.js or raw Electron IPC access.
 - Browser views are hidden when the catalog/settings workspace is active.
 
+## Toolbar, shortcuts and session restore
+
+- The renderer draws a browser toolbar above the `WebContentsView` (back/forward/reload/home and an address bar); it calls the narrow `browser:back`, `browser:forward`, `browser:reload`, `browser:navigate` IPC channels.
+- Address bar input is resolved by `src/shared/browserAddress.ts`: HTTP(S) URLs and bare hostnames are normalized, unsafe schemes are rejected and plain words become a DuckDuckGo query.
+- `before-input-event` on each embedded view maps browser shortcuts (Alt+←/→, F5, Ctrl/Cmd+R, Ctrl/Cmd+Shift+R, Ctrl/Cmd+L, Alt+Home, Ctrl/Cmd+W, Ctrl/Cmd+K/T) and forwards them to the renderer over `browser:shortcut`; the renderer `keydown` handler uses the same table in `src/shared/browserShortcuts.ts`.
+- The list of open providers (max 8) and the active provider are stored in `browser-session.json` under the config directory and restored on the next launch; the file is a best-effort cache, malformed content falls back to an empty session.
+- While the quick-open palette (Ctrl+K) or another modal overlay is open, the active browser view is hidden so the overlay can cover the whole window.
+
 ## Proxy
 
 The global proxy is stored in `browser-settings.json` beneath XDG config.

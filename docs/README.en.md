@@ -1,6 +1,6 @@
 # AIHub Studio — Documentation (EN)
 
-**Documentation version:** Alpha 0.1.13  
+**Documentation version:** Alpha 0.1.14  
 **Product status:** Early alpha
 
 AIHub Studio is an Electron desktop workspace with bundled Chromium for accessing AI provider websites and local models through OpenAI-compatible APIs.
@@ -12,6 +12,11 @@ AIHub Studio is an Electron desktop workspace with bundled Chromium for accessin
 - Automatic catalog refresh from public GitHub lists (`zebbern/no-cost-ai`, `mnfst/awesome-free-llm-apis`) at most once a day on startup, plus a manual "Refresh catalog" button in Settings.
 - Add, edit, and delete category/provider entries.
 - Provider websites open as tabs in one shared workspace; tab context menu (close others/all, reload).
+- Embedded browser toolbar: back/forward, reload, home, and an address bar that turns plain words into a DuckDuckGo search.
+- Browser-style shortcuts: Alt+←/→, F5, Ctrl+R (Ctrl+Shift+R for a cache-bypassing reload), Ctrl+L, Alt+Home, Ctrl+W, and Ctrl+K / Ctrl+T for the quick-open palette.
+- Open website tabs are restored on the next launch (last 8 services).
+- Catalog page search (name, description, pricing, limits, region), a free-only filter and a free-first sort order.
+- Rich service cards: logos, description, pricing, limits, registration, access-tier and region badges.
 - Shared Chromium profile with persistent sessions and cookies.
 - Connections to local OpenAI-compatible APIs.
 - Automatic model discovery through `/v1/models`.

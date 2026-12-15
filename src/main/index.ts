@@ -3,6 +3,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { BrowserManager } from "../browser/browserManager";
 import { BrowserSettingsStore } from "../browser/browserSettingsStore";
+import { BrowserSessionStore } from "../browser/browserSessionStore";
 import { LocalAiManager } from "../local-ai/localAiManager";
 import { CatalogStore } from "../catalog/catalogStore";
 import { resolveAppPaths } from "../shared/appPaths";
@@ -132,14 +133,20 @@ async function bootstrap(): Promise<void> {
 
   const catalogStore = new CatalogStore(join(paths.config, "catalog.json"));
   const browserSettings = new BrowserSettingsStore(join(paths.config, "browser-settings.json"));
+  const browserSession = new BrowserSessionStore(join(paths.config, "browser-session.json"));
   await catalogStore.initialize();
   const initialBrowserSettings = await browserSettings.initialize();
+  await browserSession.initialize();
 
   browserManager = new BrowserManager(
     () => mainWindow,
     (state) => {
       const target = mainWindow;
       if (target && !target.isDestroyed()) target.webContents.send("browser:changed", state);
+    },
+    (action) => {
+      const target = mainWindow;
+      if (target && !target.isDestroyed()) target.webContents.send("browser:shortcut", action);
     }
   );
 
@@ -154,7 +161,7 @@ async function bootstrap(): Promise<void> {
   }).catch((error: unknown) => {
     diagnosticsManager?.log("warn", "catalog", "Automatic catalog synchronization failed; existing catalog was preserved", error);
   });
-  registerBrowserIpc(browserManager, catalogStore, browserSettings, isTrustedRenderer);
+  registerBrowserIpc(browserManager, catalogStore, browserSettings, isTrustedRenderer, browserSession);
   registerLocalAiIpc(new LocalAiManager(), catalogStore, isTrustedRenderer);
   registerDiagnosticsIpc(diagnosticsManager, isTrustedRenderer);
   registerServiceAvailabilityIpc(new ServiceAvailabilityManager(() => catalogStore.get().providers, (input, init) => browserManager!.fetchForAvailability(input, init)), isTrustedRenderer);

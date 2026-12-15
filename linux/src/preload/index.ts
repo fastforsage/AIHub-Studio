@@ -29,14 +29,21 @@ const browser: BrowserApi = {
   navigate: (tabId, url) => ipcRenderer.invoke("browser:navigate", { tabId, url }),
   back: (tabId) => ipcRenderer.invoke("browser:back", { tabId }),
   forward: (tabId) => ipcRenderer.invoke("browser:forward", { tabId }),
-  reload: (tabId) => ipcRenderer.invoke("browser:reload", { tabId }),
+  reload: (tabId, hard) => ipcRenderer.invoke("browser:reload", { tabId, hard: hard === true }),
   setViewportBounds: (bounds) => ipcRenderer.invoke("browser:set-viewport", bounds),
+  getSession: () => ipcRenderer.invoke("browser:session:get"),
+  saveSession: (session) => ipcRenderer.invoke("browser:session:save", session),
   getProxyServer: () => ipcRenderer.invoke("browser:proxy:get"),
   setProxyServer: (proxyServer) => ipcRenderer.invoke("browser:proxy:set", { proxyServer }),
   onChanged: (listener) => {
     const handler = (_event: Electron.IpcRendererEvent, state: Parameters<typeof listener>[0]) => listener(state);
     ipcRenderer.on("browser:changed", handler);
     return () => ipcRenderer.removeListener("browser:changed", handler);
+  },
+  onShortcut: (listener) => {
+    const handler = (_event: Electron.IpcRendererEvent, action: Parameters<typeof listener>[0]) => listener(action);
+    ipcRenderer.on("browser:shortcut", handler);
+    return () => ipcRenderer.removeListener("browser:shortcut", handler);
   }
 };
 

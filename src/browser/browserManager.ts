@@ -4,6 +4,7 @@ import type { WebsiteProvider } from "../catalog/catalogModel";
 import { normalizeBrowserUrl, profilePartition, clampBrowserBounds } from "./browserUtils";
 import { normalizeProxyServer, toElectronProxyConfig } from "./proxyConfig";
 import type { BrowserBounds, BrowserManagerState, BrowserTabInfo } from "./browserTypes";
+import { matchBrowserShortcut, type BrowserShortcutAction } from "../shared/browserShortcuts";
 
 interface BrowserTabRecord {
   id: string;
@@ -31,7 +32,8 @@ export class BrowserManager {
 
   constructor(
     private readonly getWindow: WindowAccessor,
-    private readonly onChange: StateListener
+    private readonly onChange: StateListener,
+    private readonly onShortcut?: (action: BrowserShortcutAction) => void
   ) {}
 
   getState(): BrowserManagerState {
@@ -191,10 +193,14 @@ export class BrowserManager {
     return this.getState();
   }
 
-  reload(tabId: string): BrowserManagerState {
+  reload(tabId: string, ignoreCache = false): BrowserManagerState {
     const tab = this.requireTab(tabId);
     if (!tab) return this.getState();
-    this.getLiveContents(tab)?.reload();
+    const contents = this.getLiveContents(tab);
+    if (contents) {
+      if (ignoreCache) contents.reloadIgnoringCache();
+      else contents.reload();
+    }
     return this.getState();
   }
 
@@ -278,6 +284,25 @@ export class BrowserManager {
 
   private attachEvents(tab: BrowserTabRecord): void {
     const contents = tab.view.webContents;
+
+    if (this.onShortcut) {
+      // Embedded pages receive keyboard focus, so browser-chrome shortcuts must be
+      // captured before the page handles them and forwarded to the renderer.
+      contents.on("before-input-event", (event, input) => {
+        if (this.activeTabId !== tab.id) return;
+        const action = matchBrowserShortcut({
+          type: input.type,
+          key: input.key,
+          control: input.control,
+          meta: input.meta,
+          alt: input.alt,
+          shift: input.shift
+        });
+        if (!action) return;
+        event.preventDefault();
+        this.onShortcut?.(action);
+      });
+    }
 
     contents.setWindowOpenHandler(({ url }) => {
       // Treat safe target=_blank links and OAuth redirects as navigation in the same tab.

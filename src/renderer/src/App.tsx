@@ -1,4 +1,4 @@
-import { CSSProperties, FormEvent, MouseEvent, useEffect, useMemo, useRef, useState } from "react";
+import { CSSProperties, FormEvent, KeyboardEvent as ReactKeyboardEvent, MouseEvent, useEffect, useMemo, useRef, useState } from "react";
 import type {
   AddLocalApiInput,
   AddWebsiteInput,
@@ -9,10 +9,19 @@ import type {
 import { BUILTIN_PROVIDER_DATA_VERIFIED, type ProviderAccessTier } from "../../catalog/providerFacts";
 import { POPULAR_PROVIDER_IDS } from "../../catalog/catalogDefaults";
 import type { BrowserManagerState } from "../../browser/browserTypes";
+import { sessionFromBrowserState } from "../../browser/browserSession";
 import type { LocalChatMessage } from "../../local-ai/localAiManager";
 import { formatBuildLabel } from "../../shared/versionLabel";
 import { buildWorkspaceTabs, planWorkspaceTabClose, type WorkspaceTab } from "../../shared/workspaceTabs";
-import { getInitiallyExpandedCategories, toggleExpandedCategory } from "../../shared/catalogNavigation";
+import {
+  getInitiallyExpandedCategories,
+  rankProvidersForPalette,
+  selectVisibleProviders,
+  toggleExpandedCategory,
+  type CatalogSortMode
+} from "../../shared/catalogNavigation";
+import { matchBrowserShortcut, type BrowserShortcutAction } from "../../shared/browserShortcuts";
+import { isSecureAddress, resolveAddressInput } from "../../shared/browserAddress";
 import type { DiagnosticsStatus, LogEntry, LogLevel, LoggingSettings } from "../../shared/diagnosticsApi";
 import type { AvailabilityStatus, ServiceAvailabilityReport } from "../../shared/availabilityApi";
 import type { CatalogSyncReport } from "../../shared/catalogApi";
@@ -26,6 +35,10 @@ type MenuTarget =
   | { kind: "workspace-tab"; key: string };
 
 type ContextMenuState = { x: number; y: number; target: MenuTarget } | null;
+
+type PaletteItem =
+  | { kind: "provider"; key: string; provider: Provider }
+  | { kind: "command"; key: string; label: string; hint: string; command: "catalog" | "settings" | "availability" };
 
 type ModalState =
   | { kind: "category-add" }
@@ -156,11 +169,21 @@ function App() {
   const diagnosticsApi = window.aihub?.diagnostics;
   const availabilityApi = window.aihub?.availability;
   const browserViewportRef = useRef<HTMLDivElement>(null);
+  const addressInputRef = useRef<HTMLInputElement>(null);
+  const addressEditing = useRef(false);
+  const sessionRestoreStarted = useRef(false);
   const loadedBrowserTabIds = useRef(new Set<string>());
   const settingsReturnMode = useRef<"catalog" | "browser" | "local-chat">("catalog");
   const [catalog, setCatalog] = useState<CatalogState>(EMPTY_CATALOG);
   const [catalogSelection, setCatalogSelection] = useState<string[]>([]);
   const [catalogSearch, setCatalogSearch] = useState("");
+  const [catalogQuery, setCatalogQuery] = useState("");
+  const [catalogFreeOnly, setCatalogFreeOnly] = useState<boolean>(
+    () => localStorage.getItem("aihub:catalog-free-only") === "1"
+  );
+  const [catalogSort, setCatalogSort] = useState<CatalogSortMode>(
+    () => localStorage.getItem("aihub:catalog-sort") === "tier" ? "tier" : "default"
+  );
   const [catalogSaving, setCatalogSaving] = useState(false);
   const [catalogSyncBusy, setCatalogSyncBusy] = useState(false);
   const [catalogSyncReport, setCatalogSyncReport] = useState<CatalogSyncReport | null>(null);
@@ -178,6 +201,11 @@ function App() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [browserState, setBrowserState] = useState<BrowserManagerState>({ tabs: [], activeTabId: null });
+  const [addressDraft, setAddressDraft] = useState("");
+  const [browserSessionRestored, setBrowserSessionRestored] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [paletteQuery, setPaletteQuery] = useState("");
+  const [paletteIndex, setPaletteIndex] = useState(0);
   const [workspaceMode, setWorkspaceMode] = useState<"catalog" | "browser" | "settings" | "local-chat">("catalog");
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [availabilityBusy, setAvailabilityBusy] = useState(false);
@@ -213,6 +241,7 @@ function App() {
   const settingsFocusReturnRef = useRef<HTMLElement | null>(null);
   const previousWorkspaceModeRef = useRef(workspaceMode);
   const restoreSettingsFocusRef = useRef(false);
+  const shortcutHandlerRef = useRef<(action: BrowserShortcutAction) => void>(() => undefined);
 
   useEffect(() => {
     localStorage.setItem("aihub:sidebar-width", String(sidebarWidth));
@@ -221,6 +250,14 @@ function App() {
   useEffect(() => {
     localStorage.setItem("aihub:sidebar-collapsed", sidebarCollapsed ? "1" : "0");
   }, [sidebarCollapsed]);
+
+  useEffect(() => {
+    localStorage.setItem("aihub:catalog-free-only", catalogFreeOnly ? "1" : "0");
+  }, [catalogFreeOnly]);
+
+  useEffect(() => {
+    localStorage.setItem("aihub:catalog-sort", catalogSort);
+  }, [catalogSort]);
 
   useEffect(() => {
     const windowControls = window.aihub?.windowControls;
@@ -314,6 +351,9 @@ function App() {
     const unsubscribe = browserApi.onChanged((state) => {
       if (mounted) setBrowserState(state);
     });
+    const unsubscribeShortcut = browserApi.onShortcut((action) => {
+      if (mounted) shortcutHandlerRef.current(action);
+    });
     browserApi.get().then((state) => {
       if (mounted) setBrowserState(state);
     }).catch((reason: unknown) => {
@@ -327,6 +367,7 @@ function App() {
     return () => {
       mounted = false;
       unsubscribe();
+      unsubscribeShortcut();
     };
   }, [browserApi]);
 
@@ -343,7 +384,7 @@ function App() {
 
   useEffect(() => {
     if (!browserApi) return;
-    const viewport = workspaceMode === "browser" && !menu && !modal && !resizingSidebar && !showBrowserSkeleton ? browserViewportRef.current : null;
+    const viewport = workspaceMode === "browser" && !menu && !modal && !paletteOpen && !resizingSidebar && !showBrowserSkeleton ? browserViewportRef.current : null;
     if (!viewport) {
       void browserApi.setViewportBounds({ x: 0, y: 0, width: 0, height: 0 }).catch(() => undefined);
       return;
@@ -367,7 +408,7 @@ function App() {
       observer.disconnect();
       window.removeEventListener("resize", updateBounds);
     };
-  }, [browserApi, workspaceMode, browserState.activeTabId, browserState.tabs.length, menu, modal, resizingSidebar, showBrowserSkeleton]);
+  }, [browserApi, workspaceMode, browserState.activeTabId, browserState.tabs.length, menu, modal, paletteOpen, resizingSidebar, showBrowserSkeleton]);
 
   const selectedProvider = catalog.providers.find((provider) => provider.id === selectedProviderId) ?? null;
   const modalProvider = modal?.kind === "provider-edit" ? catalog.providers.find((provider) => provider.id === modal.id) ?? null : null;
@@ -375,6 +416,51 @@ function App() {
   const contextProviderId = menu && menu.target.kind === "provider" ? menu.target.id : null;
   const contextProvider = contextProviderId ? catalog.providers.find((provider) => provider.id === contextProviderId) ?? null : null;
   const activeBrowserTab = browserState.tabs.find((tab) => tab.id === browserState.activeTabId) ?? null;
+
+  useEffect(() => {
+    if (addressEditing.current) return;
+    setAddressDraft(activeBrowserTab?.url ?? "");
+  }, [activeBrowserTab?.id, activeBrowserTab?.url]);
+
+  // Restore the website tabs that were open when the app last closed.
+  // The ref guard runs the restore once even when React StrictMode re-runs effects.
+  useEffect(() => {
+    if (!browserApi || sessionRestoreStarted.current || catalog.providers.length === 0) return;
+    sessionRestoreStarted.current = true;
+    void (async () => {
+      try {
+        const session = await browserApi.getSession();
+        const current = await browserApi.get();
+        if (session.openProviderIds.length === 0 || current.tabs.length > 0) return;
+        const byId = new Map(catalog.providers.map((provider) => [provider.id, provider] as const));
+        let next = current;
+        for (const providerId of session.openProviderIds) {
+          const provider = byId.get(providerId);
+          if (!provider || provider.type !== "website") continue;
+          next = await browserApi.openWebsite(provider.id);
+        }
+        if (next.tabs.length > 0) {
+          const active = session.activeProviderId
+            ? next.tabs.find((tab) => tab.providerId === session.activeProviderId) ?? null
+            : null;
+          if (active) next = await browserApi.activate(active.id);
+          setBrowserState(next);
+          setWorkspaceMode("browser");
+          setSelectedProviderId(active?.providerId ?? next.tabs[0]?.providerId ?? null);
+        }
+      } catch {
+        // Restoring tabs is best-effort: a failure must not block startup.
+      } finally {
+        setBrowserSessionRestored(true);
+      }
+    })();
+  }, [browserApi, catalog.providers]);
+
+  useEffect(() => {
+    if (!browserApi || !browserSessionRestored) return;
+    void browserApi.saveSession(sessionFromBrowserState(browserState)).catch(() => undefined);
+  }, [browserApi, browserSessionRestored, browserState]);
+
   const localProviderCandidate = localChatProviderId
     ? catalog.providers.find((item) => item.id === localChatProviderId)
     : undefined;
@@ -407,12 +493,35 @@ function App() {
     restricted: availabilityReport.results.filter((item) => item.status === "regional-restriction").length,
     unavailable: availabilityReport.results.filter((item) => item.status === "unavailable").length
   } : null;
-  const visibleProviders = useMemo(() => {
-    const enabledProviders = catalog.providers.filter((provider) => provider.enabled);
-    if (activeCategory === "favorites") return enabledProviders.filter((provider) => provider.favorite);
-    if (activeCategory === "all") return enabledProviders;
-    return enabledProviders.filter((provider) => provider.categoryIds.includes(activeCategory));
-  }, [catalog, activeCategory]);
+  const visibleProviders = useMemo(() => selectVisibleProviders(catalog.providers, {
+    categoryId: activeCategory,
+    query: catalogQuery,
+    freeOnly: catalogFreeOnly,
+    sort: catalogSort,
+    categories: catalog.categories
+  }), [catalog, activeCategory, catalogQuery, catalogFreeOnly, catalogSort]);
+  const catalogEnabledCount = useMemo(
+    () => catalog.providers.filter((provider) => provider.enabled).length,
+    [catalog.providers]
+  );
+  const catalogFiltersActive = catalogQuery.trim().length > 0 || catalogFreeOnly || catalogSort !== "default";
+  const paletteItems = useMemo<PaletteItem[]>(() => {
+    const query = paletteQuery.trim().toLocaleLowerCase();
+    const commands: Array<Extract<PaletteItem, { kind: "command" }>> = [
+      { kind: "command", key: "cmd:catalog", label: "Открыть каталог AI", hint: "Раздел", command: "catalog" },
+      { kind: "command", key: "cmd:settings", label: "Открыть настройки", hint: "Раздел", command: "settings" },
+      { kind: "command", key: "cmd:availability", label: "Проверить доступность AI", hint: "Команда", command: "availability" }
+    ];
+    const matchedCommands = query
+      ? commands.filter((item) => item.label.toLocaleLowerCase().includes(query) || item.command.includes(query))
+      : commands;
+    const ranked = rankProvidersForPalette(catalog.providers, paletteQuery, catalog.categories)
+      .slice(0, query ? 8 : 6);
+    const providerItems: PaletteItem[] = ranked.map((provider) => ({
+      kind: "provider", key: "provider:" + provider.id, provider
+    }));
+    return [...providerItems, ...matchedCommands];
+  }, [catalog.providers, catalog.categories, paletteQuery]);
 
   const activeCategoryName = activeCategory === "all"
     ? "All AI"
@@ -564,16 +673,42 @@ function App() {
   }
 
   useEffect(() => {
-    if (!menu && !modal) return;
+    if (!menu && !modal && !paletteOpen) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
-        if (menu) setMenu(null);
+        if (paletteOpen) setPaletteOpen(false);
+        else if (menu) setMenu(null);
         else if (!busy) setModal(null);
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [menu, modal, busy]);
+  }, [menu, modal, busy, paletteOpen]);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) return;
+      const target = event.target instanceof HTMLElement ? event.target : null;
+      const editing = Boolean(target && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)));
+      const action = matchBrowserShortcut({
+        type: "keyDown",
+        key: event.key,
+        control: event.ctrlKey,
+        meta: event.metaKey,
+        alt: event.altKey,
+        shift: event.shiftKey
+      });
+      if (!action) return;
+      if (action === "reload" || action === "hard-reload" || action === "back" || action === "forward" || action === "close-tab") {
+        if (paletteOpen) return;
+      }
+      if (editing && action !== "open-palette" && action !== "focus-address") return;
+      event.preventDefault();
+      shortcutHandlerRef.current(action);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [paletteOpen]);
 
   function onSidebarResizeStart(event: MouseEvent<HTMLDivElement>): void {
     event.preventDefault();
@@ -820,6 +955,125 @@ function App() {
       setWorkspaceMode("browser");
     } catch (reason) {
       setError(errorMessage(reason));
+    }
+  }
+
+  async function openProviderFromSearch(provider: Provider): Promise<void> {
+    if (provider.type === "website") await openWebsite(provider);
+    else await openLocalChat(provider);
+  }
+
+  function submitAddressBar(event?: FormEvent<HTMLFormElement>): void {
+    event?.preventDefault();
+    if (!browserApi || !activeBrowserTab) return;
+    const resolved = resolveAddressInput(addressDraft);
+    if (!resolved) {
+      setError("Адрес не поддерживается: разрешены только HTTP и HTTPS.");
+      return;
+    }
+    addressEditing.current = false;
+    setAddressDraft(resolved.url);
+    addressInputRef.current?.blur();
+    void runBrowserAction(() => browserApi.navigate(activeBrowserTab.id, resolved.url));
+  }
+
+  function focusAddressBar(): void {
+    if (workspaceMode !== "browser" || !activeBrowserTab) {
+      setPaletteOpen(true);
+      setPaletteQuery("");
+      setPaletteIndex(0);
+      return;
+    }
+    addressEditing.current = true;
+    setAddressDraft(activeBrowserTab.url);
+    addressInputRef.current?.focus();
+    addressInputRef.current?.select();
+  }
+
+  function reloadActiveBrowserTab(hard = false): void {
+    if (!browserApi || !activeBrowserTab) return;
+    void runBrowserAction(() => browserApi.reload(activeBrowserTab.id, hard));
+  }
+
+  function runBrowserShortcut(action: BrowserShortcutAction): void {
+    if (paletteOpen && action !== "open-palette") return;
+    if (action === "open-palette") {
+      setPaletteQuery("");
+      setPaletteIndex(0);
+      setPaletteOpen((open) => !open);
+      return;
+    }
+    if (!browserApi) return;
+    if (action === "close-tab") {
+      if (workspaceMode === "browser" && activeBrowserTab) closeBrowserTab(activeBrowserTab.id);
+      return;
+    }
+    if (action === "focus-address") {
+      focusAddressBar();
+      return;
+    }
+    if (workspaceMode !== "browser" || !activeBrowserTab) {
+      if (action === "home") {
+        setWorkspaceMode("catalog");
+        setActiveCategory("all");
+      }
+      return;
+    }
+    if (action === "back") void runBrowserAction(() => browserApi.back(activeBrowserTab.id));
+    else if (action === "forward") void runBrowserAction(() => browserApi.forward(activeBrowserTab.id));
+    else if (action === "reload") reloadActiveBrowserTab(false);
+    else if (action === "hard-reload") reloadActiveBrowserTab(true);
+    else if (action === "home") {
+      const provider = catalog.providers.find((item) => item.id === activeBrowserTab.providerId);
+      if (provider?.type === "website") void runBrowserAction(() => browserApi.navigate(activeBrowserTab.id, provider.url));
+    }
+  }
+  useEffect(() => {
+    shortcutHandlerRef.current = runBrowserShortcut;
+  });
+
+  async function executePaletteItem(item: PaletteItem): Promise<void> {
+    setPaletteOpen(false);
+    setPaletteQuery("");
+    setPaletteIndex(0);
+    setError(null);
+    if (item.kind === "provider") {
+      await openProviderFromSearch(item.provider);
+      return;
+    }
+    if (item.command === "catalog") {
+      setWorkspaceMode("catalog");
+      setActiveCategory("all");
+    } else if (item.command === "settings") {
+      openSettings();
+    } else if (item.command === "availability") {
+      setWorkspaceMode("catalog");
+      setActiveCategory("all");
+      await checkCatalogAvailability();
+    }
+  }
+
+  function openQuickPalette(): void {
+    setPaletteQuery("");
+    setPaletteIndex(0);
+    setPaletteOpen(true);
+  }
+
+  function onPaletteKeyDown(event: ReactKeyboardEvent<HTMLInputElement>): void {
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      setPaletteIndex((index) => paletteItems.length === 0 ? 0 : (index + 1) % paletteItems.length);
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      setPaletteIndex((index) => paletteItems.length === 0 ? 0 : (index - 1 + paletteItems.length) % paletteItems.length);
+    } else if (event.key === "Enter") {
+      event.preventDefault();
+      const index = Math.min(paletteIndex, Math.max(0, paletteItems.length - 1));
+      const item = paletteItems[index];
+      if (item) void executePaletteItem(item);
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      setPaletteOpen(false);
     }
   }
 
@@ -1171,6 +1425,8 @@ function App() {
                   onClick={closeSettings}><Icon name="close" size={14} /></button>
               </div>
             )}
+            <button className="workspace-palette-button" type="button" title="Быстрый поиск AI (Ctrl+K)" aria-label="Быстрый поиск AI"
+              onClick={openQuickPalette}><Icon name="search" size={15} /><span>Найти AI</span><kbd>Ctrl K</kbd></button>
             <button className="workspace-new-tab" type="button" title="Add website or Local AI" aria-label="Add website or Local AI"
               onClick={(event) => { setWorkspaceMode("catalog"); setActiveCategory("all"); showContextMenu(event, { kind: "root" }); }}><Icon name="add" size={18} /></button>
           </div>
@@ -1179,6 +1435,51 @@ function App() {
         <section className={workspaceMode === "browser" || workspaceMode === "local-chat" ? "content-area content-area-full-workspace" : "content-area"}>
           {workspaceMode === "browser" ? (
             <div className="browser-workspace">
+              {activeBrowserTab && (
+                <div className="browser-toolbar" role="toolbar" aria-label="Навигация по сайту">
+                  <button className="browser-control" type="button" title="Назад (Alt+←)" aria-label="Назад"
+                    disabled={!activeBrowserTab.canGoBack || !browserApi}
+                    onClick={() => void runBrowserAction(() => browserApi!.back(activeBrowserTab.id))}>
+                    <Icon name="back" size={16} />
+                  </button>
+                  <button className="browser-control" type="button" title="Вперёд (Alt+→)" aria-label="Вперёд"
+                    disabled={!activeBrowserTab.canGoForward || !browserApi}
+                    onClick={() => void runBrowserAction(() => browserApi!.forward(activeBrowserTab.id))}>
+                    <Icon name="forward" size={16} />
+                  </button>
+                  <button className="browser-control" type="button" title="Обновить (F5)" aria-label="Обновить"
+                    disabled={!browserApi} onClick={() => reloadActiveBrowserTab(false)}>
+                    <Icon name="reload" size={16} />
+                  </button>
+                  <button className="browser-control" type="button" title="На главную страницу сервиса (Alt+Home)" aria-label="На главную"
+                    disabled={!browserApi}
+                    onClick={() => {
+                      const provider = catalog.providers.find((item) => item.id === activeBrowserTab.providerId);
+                      if (provider?.type === "website" && browserApi) {
+                        void runBrowserAction(() => browserApi.navigate(activeBrowserTab.id, provider.url));
+                      }
+                    }}>
+                    <Icon name="home" size={16} />
+                  </button>
+                  <form className="browser-address-form" onSubmit={submitAddressBar}>
+                    <span className={isSecureAddress(addressDraft) ? "address-lock address-lock-secure" : "address-lock"} title={isSecureAddress(addressDraft) ? "Защищённое соединение HTTPS" : "Соединение без HTTPS"}>
+                      {isSecureAddress(addressDraft) ? "🔒" : "⚠"}
+                    </span>
+                    <input
+                      ref={addressInputRef}
+                      aria-label="Адрес сайта или поисковый запрос"
+                      value={addressDraft}
+                      spellCheck={false}
+                      autoComplete="off"
+                      onChange={(event) => { addressEditing.current = true; setAddressDraft(event.target.value); }}
+                      onFocus={() => { addressEditing.current = true; }}
+                      onBlur={() => { addressEditing.current = false; setAddressDraft(activeBrowserTab.url); }}
+                    />
+                    <button type="submit" disabled={!addressDraft.trim()}>Перейти</button>
+                  </form>
+                  <span className="browser-load-state">{activeBrowserTab.loading ? "Загрузка…" : "Готово"}</span>
+                </div>
+              )}
               {activeBrowserTab?.error && <div className="browser-error" role="alert">{activeBrowserTab.error}</div>}
               {activeBrowserTab?.loading && <div className="browser-loading-bar" aria-hidden="true" />}
               <div className="browser-viewport" ref={browserViewportRef}>
@@ -1682,6 +1983,42 @@ function App() {
           {error && <div className="alert alert-error" role="alert">{error}</div>}
           {notice && <div className="alert alert-success" role="status">{notice}</div>}
 
+          <section className="catalog-discovery" aria-label="Поиск и фильтры каталога">
+            <label className="catalog-search-field">
+              <Icon name="search" size={16} />
+              <input
+                type="search"
+                aria-label="Поиск по каталогу AI"
+                placeholder="Поиск: название, задача, цена, регион…"
+                value={catalogQuery}
+                onChange={(event) => setCatalogQuery(event.target.value)}
+                spellCheck={false}
+              />
+              {catalogQuery && (
+                <button className="catalog-search-clear" type="button" aria-label="Очистить поиск" title="Очистить поиск"
+                  onClick={() => setCatalogQuery("")}><Icon name="close" size={13} /></button>
+              )}
+            </label>
+            <label className={catalogFreeOnly ? "catalog-toggle catalog-toggle-active" : "catalog-toggle"}>
+              <input type="checkbox" checked={catalogFreeOnly} onChange={(event) => setCatalogFreeOnly(event.target.checked)} />
+              <span>Только бесплатные</span>
+            </label>
+            <label className="catalog-sort-field">
+              <span>Сортировка</span>
+              <select value={catalogSort} aria-label="Сортировка каталога"
+                onChange={(event) => setCatalogSort(event.target.value === "tier" ? "tier" : "default")}>
+                <option value="default">По умолчанию</option>
+                <option value="tier">Сначала бесплатные</option>
+              </select>
+            </label>
+            {catalogFiltersActive && (
+              <button className="catalog-reset-filters" type="button"
+                onClick={() => { setCatalogQuery(""); setCatalogFreeOnly(false); setCatalogSort("default"); }}>
+                Сбросить фильтры
+              </button>
+            )}
+          </section>
+
           <section className="availability-toolbar" aria-label="AI service availability">
             <div className="availability-toolbar-copy">
               <strong><span className="availability-pulse" /> Проверка доступности AI</strong>
@@ -1709,7 +2046,21 @@ function App() {
           </section>
 
           <div className="connection-grid" aria-label="AI connections">
-            {visibleProviders.length === 0 ? (
+            {visibleProviders.length === 0 && catalogFiltersActive && catalogEnabledCount > 0 ? (
+              <div className="empty-state catalog-no-results">
+                <div className="empty-icon"><Icon name="search" size={22} /></div>
+                <h2>Ничего не найдено</h2>
+                <p>
+                  {catalogQuery.trim()
+                    ? "По запросу «" + catalogQuery.trim() + "» в этом разделе ничего нет. Измените запрос или сбросьте фильтры."
+                    : "В этом разделе нет сервисов с бесплатным доступом. Сбросьте фильтр «Только бесплатные»."}
+                </p>
+                <div className="empty-actions">
+                  <button className="secondary-button" type="button"
+                    onClick={() => { setCatalogQuery(""); setCatalogFreeOnly(false); setCatalogSort("default"); }}>Сбросить фильтры</button>
+                </div>
+              </div>
+            ) : visibleProviders.length === 0 ? (
               <div className="empty-state">
                 <div className="empty-icon"><Icon name="add" size={22} /></div>
                 <h2>No connections here yet</h2>
@@ -1801,6 +2152,73 @@ function App() {
         </section>
       </main>
       </div>
+
+      {paletteOpen && (() => {
+        const activeIndex = Math.min(paletteIndex, Math.max(0, paletteItems.length - 1));
+        return (
+          <div className="modal-backdrop palette-backdrop" onClick={() => setPaletteOpen(false)}>
+            <div className="palette-card" role="dialog" aria-modal="true" aria-label="Быстрый поиск AI" onClick={(event) => event.stopPropagation()}>
+              <div className="palette-input-row">
+                <Icon name="search" size={18} />
+                <input
+                  autoFocus
+                  aria-label="Быстрый поиск AI или команды"
+                  placeholder="Найти AI-сервис или команду…"
+                  value={paletteQuery}
+                  spellCheck={false}
+                  onChange={(event) => { setPaletteQuery(event.target.value); setPaletteIndex(0); }}
+                  onKeyDown={onPaletteKeyDown}
+                />
+                <kbd>Esc</kbd>
+              </div>
+              <div className="palette-results" role="listbox" aria-label="Результаты поиска">
+                {paletteItems.length === 0 && (
+                  <div className="palette-empty">Ничего не найдено. Попробуйте другое слово или добавьте сайт в каталог.</div>
+                )}
+                {paletteItems.map((item, index) => {
+                  const active = index === activeIndex;
+                  return (
+                    <button key={item.key} type="button" role="option" aria-selected={active}
+                      className={active ? "palette-item palette-item-active" : "palette-item"}
+                      onMouseEnter={() => setPaletteIndex(index)}
+                      onClick={() => void executePaletteItem(item)}>
+                      {item.kind === "provider" ? (
+                        <>
+                          {item.provider.type === "website"
+                            ? <ProviderBrandIcon providerId={item.provider.id} name={item.provider.name} size="small" />
+                            : <span className="catalog-local-icon"><Icon name="local" size={14} /></span>}
+                          <span className="palette-item-copy">
+                            <strong>{item.provider.name}</strong>
+                            <small>{item.provider.type === "website"
+                              ? (item.provider.description ?? providerHostLabel(item.provider.url))
+                              : "Локальный API · " + item.provider.host + ":" + item.provider.port}</small>
+                          </span>
+                          <span className="palette-item-meta">
+                            {item.provider.type === "website" && item.provider.accessTier && (
+                              <span className={"tier-badge tier-badge-" + item.provider.accessTier}>{accessTierLabel(item.provider.accessTier)}</span>
+                            )}
+                            {!item.provider.enabled && <span className="palette-item-off">скрыт</span>}
+                            {item.provider.type === "website" && browserState.tabs.some((tab) => tab.providerId === item.provider.id) && (
+                              <span className="palette-item-open">открыт</span>
+                            )}
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <span className="palette-command-icon"><Icon name={item.command === "settings" ? "settings" : item.command === "availability" ? "gauge" : "grid"} size={15} /></span>
+                          <span className="palette-item-copy"><strong>{item.label}</strong><small>{item.hint}</small></span>
+                          <span className="palette-item-meta"><kbd>↵</kbd></span>
+                        </>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="palette-foot"><span>↑↓ — выбор</span><span>Enter — открыть</span><span>Esc — закрыть</span></div>
+            </div>
+          </div>
+        );
+      })()}
 
       {menu && (
         <div className="context-backdrop" onClick={() => setMenu(null)} onContextMenu={(event) => { event.preventDefault(); setMenu(null); }}>

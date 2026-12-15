@@ -20,3 +20,10 @@ export interface BrowserManagerState {
   tabs: BrowserTabInfo[];
   activeTabId: string | null;
 }
+
+/** Persisted list of open website tabs (catalog provider ids) and the active one. */
+export interface BrowserSession {
+  version: 1;
+  openProviderIds: string[];
+  activeProviderId: string | null;
+}

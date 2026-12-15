@@ -41,6 +41,7 @@ const mocks = vi.hoisted(() => {
     });
 
     reload = vi.fn();
+    reloadIgnoringCache = vi.fn();
     close = vi.fn(() => { this.destroyed = true; });
     isDestroyed = vi.fn(() => this.destroyed);
   }
@@ -378,6 +379,33 @@ describe("BrowserManager", () => {
     expect(manager.getState()).toEqual({ tabs: [], activeTabId: null });
     expect(parent.removed).toHaveLength(0);
     expect(mocks.state.views.every((view) => view.webContents.close.mock.calls.length === 1)).toBe(true);
+  });
+
+  it("hard-reloads a tab bypassing the HTTP cache when requested", async () => {
+    await manager.openWebsite(website("site-a"));
+    const tabId = manager.getState().tabs[0].id;
+    const contents = mocks.state.views[0].webContents;
+
+    manager.reload(tabId);
+    manager.reload(tabId, true);
+
+    expect(contents.reload).toHaveBeenCalledOnce();
+    expect(contents.reloadIgnoringCache).toHaveBeenCalledOnce();
+  });
+
+  it("forwards browser-chrome shortcuts pressed inside embedded pages", async () => {
+    const actions: string[] = [];
+    const shortcutManager = new BrowserManager(() => parent as any, () => undefined, (action) => actions.push(action));
+    await shortcutManager.openWebsite(website("site-a"));
+    const contents = mocks.state.views[0].webContents;
+    const prevented = vi.fn();
+
+    contents.emit("before-input-event", { preventDefault: prevented }, { type: "keyDown", key: "r", control: true });
+    contents.emit("before-input-event", { preventDefault: prevented }, { type: "keyDown", key: "l", meta: true });
+    contents.emit("before-input-event", { preventDefault: prevented }, { type: "keyDown", key: "a" });
+
+    expect(actions).toEqual(["reload", "focus-address"]);
+    expect(prevented).toHaveBeenCalledTimes(2);
   });
 
   it("publishes updated tab state for renderer subscribers", async () => {

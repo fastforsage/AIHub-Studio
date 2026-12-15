@@ -1,7 +1,9 @@
 import { ipcMain, IpcMainInvokeEvent } from "electron";
 import { BrowserManager } from "../browser/browserManager";
-import type { BrowserBounds } from "../browser/browserTypes";
+import type { BrowserBounds, BrowserSession } from "../browser/browserTypes";
 import { BrowserSettingsStore } from "../browser/browserSettingsStore";
+import { BrowserSessionStore } from "../browser/browserSessionStore";
+import { validateBrowserSession } from "../browser/browserSession";
 import { CatalogStore } from "../catalog/catalogStore";
 import type { WebsiteProvider } from "../catalog/catalogModel";
 
@@ -47,7 +49,8 @@ export function registerBrowserIpc(
   manager: BrowserManager,
   catalog: CatalogStore,
   settings: BrowserSettingsStore,
-  isTrusted: TrustedSender
+  isTrusted: TrustedSender,
+  sessionStore?: BrowserSessionStore
 ): void {
   const guard = (event: IpcMainInvokeEvent) => assertTrusted(event, isTrusted);
 
@@ -95,12 +98,26 @@ export function registerBrowserIpc(
 
   ipcMain.handle("browser:reload", (event, payload: unknown) => {
     guard(event);
-    return manager.reload(stringField(record(payload), "tabId"));
+    const input = record(payload);
+    const hard = input.hard === true;
+    return manager.reload(stringField(input, "tabId"), hard);
   });
 
   ipcMain.handle("browser:set-viewport", (event, payload: unknown) => {
     guard(event);
     return manager.setViewportBounds(boundsField(record(payload)));
+  });
+
+  ipcMain.handle("browser:session:get", (event) => {
+    guard(event);
+    return sessionStore ? sessionStore.get() : { version: 1, openProviderIds: [], activeProviderId: null };
+  });
+
+  ipcMain.handle("browser:session:save", async (event, payload: unknown) => {
+    guard(event);
+    const requested = validateBrowserSession(payload) as BrowserSession;
+    if (!sessionStore) return requested;
+    return sessionStore.save(requested);
   });
 
   ipcMain.handle("browser:proxy:get", (event) => {
