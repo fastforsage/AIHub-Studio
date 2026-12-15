@@ -14,7 +14,10 @@ const paths: Record<string, ReactNode> = {
   network: <><path d="M3 12h18M7 8l-4 4 4 4m10-8 4 4-4 4" /></>,
   appearance: <><circle cx="12" cy="12" r="9" /><path d="M12 3v18" /></>,
   diagnostics: <><path d="M3 12h4l2-5 4 10 2-5h6" /><rect x="3" y="3" width="18" height="18" rx="3" /></>,
-  info: <><circle cx="12" cy="12" r="9" /><path d="M12 11v5m0-8h.01" /></>
+  info: <><circle cx="12" cy="12" r="9" /><path d="M12 11v5m0-8h.01" /></>,
+  card: <><rect x="2.5" y="5" width="19" height="14" rx="2.5" /><path d="M2.5 10h19M6.5 15h4" /></>,
+  gauge: <><path d="M4 18a8.5 8.5 0 1 1 16 0" /><path d="m12 18 4.2-6" /><circle cx="12" cy="18" r="1.2" /></>,
+  user: <><circle cx="12" cy="8" r="3.6" /><path d="M4.8 20a7.4 7.4 0 0 1 14.4 0" /></>
 };
 
 export function Icon({ name, size = 16 }: { name: keyof typeof paths; size?: number }) {

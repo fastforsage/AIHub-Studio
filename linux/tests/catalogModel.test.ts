@@ -4,6 +4,7 @@ import {
   addLocalApiProvider,
   addWebsiteProvider,
   CatalogError,
+  assertCatalogState,
   createDefaultCatalog,
   setEnabledProviders,
   deleteCategory,
@@ -42,6 +43,36 @@ describe("catalog categories", () => {
     expect(selected.providers.filter((provider) => provider.enabled).map((provider) => provider.id)).toEqual(["chatgpt", "groqcloud"]);
     expect(selected.providers).toHaveLength(initial.providers.length);
     expect(() => setEnabledProviders(initial, ["missing-provider"])).toThrowError(CatalogError);
+  });
+
+  it("describes every built-in service with pricing, limits and registration", () => {
+    const catalog = createDefaultCatalog();
+    for (const provider of catalog.providers) {
+      expect(provider.accessTier, provider.id).toBeDefined();
+      expect(["free", "freemium", "trial", "paid"]).toContain(provider.accessTier);
+      expect(provider.pricing, provider.id).toBeTruthy();
+      expect(provider.limits, provider.id).toBeTruthy();
+      expect(provider.registration, provider.id).toBeTruthy();
+      expect(provider.description, provider.id).toBeTruthy();
+      expect(provider.description!.length, provider.id).toBeGreaterThan(30);
+    }
+    expect(catalog.providers.find((provider) => provider.id === "chatgpt")).toMatchObject({
+      accessTier: "freemium",
+      pricing: expect.stringContaining("Plus $20"),
+      registration: expect.stringContaining("OpenAI")
+    });
+  });
+
+  it("rejects an unknown access tier in a saved catalog", () => {
+    const catalog = createDefaultCatalog();
+    const broken = {
+      ...catalog,
+      providers: catalog.providers.map((provider) =>
+        provider.id === "chatgpt" ? { ...provider, accessTier: "enterprise" } : provider
+      )
+    };
+    expect(() => assertCatalogState(broken)).toThrowError(CatalogError);
+    expect(() => assertCatalogState(catalog)).not.toThrow();
   });
 
   it("keeps lesser-known Chinese services out of the chatbot category", () => {

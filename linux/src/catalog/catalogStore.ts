@@ -8,7 +8,7 @@ import {
 } from "./catalogModel";
 import { POPULAR_PROVIDER_IDS } from "./catalogDefaults";
 
-const CURRENT_CATALOG_SEED_VERSION = 6;
+const CURRENT_CATALOG_SEED_VERSION = 7;
 const INCREMENTAL_PROVIDER_IDS = new Set([
   "nvidia-nim", "groqcloud", "cloudflare-workers-ai", "cohere",
   "cerebras-inference", "sambanova-cloud", "modelscope",
@@ -252,8 +252,9 @@ function mergeIncrementalProviderDefaults(state: CatalogState, defaults: Catalog
     apiCategory = next.categories[next.categories.length - 1];
   }
 
-  // Seed 6 only regroups existing providers (adds the Chinese services category),
-  // so catalogs that are already at seed 5 must not get deleted providers back.
+  // Seed 6 regrouped existing providers and seed 7 refreshes built-in service
+  // facts (pricing, registration, limits); neither adds providers, so catalogs
+  // that are already at seed 5 or newer must not get deleted providers back.
   const previousSeedVersion = next.catalogSeedVersion ?? 0;
   const addMissingProviders = previousSeedVersion < 5;
   const providerIds = new Set(next.providers.map((provider) => provider.id));
@@ -268,6 +269,9 @@ function mergeIncrementalProviderDefaults(state: CatalogState, defaults: Catalog
       if (existingById.type === "website" && seeded.type === "website") {
         existingById.description = seeded.description ?? existingById.description;
         existingById.limits = seeded.limits ?? existingById.limits;
+        existingById.pricing = seeded.pricing ?? existingById.pricing;
+        existingById.registration = seeded.registration ?? existingById.registration;
+        existingById.accessTier = seeded.accessTier ?? existingById.accessTier;
         existingById.apiBaseUrl = seeded.apiBaseUrl ?? existingById.apiBaseUrl;
         existingById.regionTag = seeded.regionTag ?? existingById.regionTag;
         if (INCREMENTAL_PROVIDER_IDS.has(seeded.id)) {

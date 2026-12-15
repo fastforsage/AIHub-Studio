@@ -13,6 +13,11 @@ export interface CatalogModelInfo {
   limits?: string;
 }
 
+import { BUILTIN_PROVIDER_DATA_VERIFIED, PROVIDER_ACCESS_TIERS, type ProviderAccessTier } from "./providerFacts";
+
+export { BUILTIN_PROVIDER_DATA_VERIFIED, PROVIDER_ACCESS_TIERS };
+export type { ProviderAccessTier };
+
 export interface Category {
   id: string;
   name: string;
@@ -26,6 +31,9 @@ interface ProviderBase {
   enabled: boolean;
   description?: string;
   limits?: string;
+  pricing?: string;
+  registration?: string;
+  accessTier?: ProviderAccessTier;
   regionTag?: string;
   apiBaseUrl?: string;
   modelDetails?: CatalogModelInfo[];
@@ -88,20 +96,29 @@ export const DEFAULT_CATEGORIES: ReadonlyArray<Category> = [
 
 import { POPULAR_PROVIDER_IDS } from "./catalogDefaults";
 
-const DEFAULT_WEBSITES: ReadonlyArray<{ id: string; name: string; url: string; categoryIds: string[]; apiBaseUrl?: string; description?: string; limits?: string; regionTag?: string }> = [
+interface ProviderFacts {
+  description: string;
+  limits: string;
+  pricing?: string;
+  registration?: string;
+  accessTier?: ProviderAccessTier;
+  regionTag?: string;
+}
+
+const DEFAULT_WEBSITES: ReadonlyArray<{ id: string; name: string; url: string; categoryIds: string[]; apiBaseUrl?: string }> = [
   { id: "chatgpt", name: "ChatGPT", url: "https://chatgpt.com/", categoryIds: ["chatbot"] },
-  { id: "alice-ai", name: "Алиса AI — Яндекс", url: "https://alice.yandex.ru/", categoryIds: ["chatbot"], description: "Русскоязычный чат-ассистент Яндекса.", limits: "Условия бесплатного доступа могут меняться; см. актуальные условия сервиса.", regionTag: "RU" },
-  { id: "gigachat", name: "GigaChat — Сбер", url: "https://giga.chat/", categoryIds: ["chatbot"], description: "Русскоязычный AI-ассистент Сбера.", limits: "Лимиты зависят от тарифа и аккаунта; см. актуальные условия сервиса.", regionTag: "RU" },
+  { id: "alice-ai", name: "Алиса AI — Яндекс", url: "https://alice.yandex.ru/", categoryIds: ["chatbot"] },
+  { id: "gigachat", name: "GigaChat — Сбер", url: "https://giga.chat/", categoryIds: ["chatbot"] },
   { id: "claude", name: "Claude", url: "https://claude.ai/", categoryIds: ["chatbot"] },
   { id: "gemini", name: "Gemini", url: "https://gemini.google.com/", categoryIds: ["chatbot"] },
   { id: "grok", name: "Grok", url: "https://grok.com/", categoryIds: ["chatbot"] },
-  { id: "deepseek", name: "DeepSeek", url: "https://chat.deepseek.com/", categoryIds: ["chatbot"], description: "Китайский AI-чат для диалогов, поиска и рассуждений. Также доступен API для разработчиков.", limits: "Лимиты веб-чата динамические; API trial и квоты зависят от условий аккаунта.", apiBaseUrl: "https://api.deepseek.com", regionTag: "CN" },
+  { id: "deepseek", name: "DeepSeek", url: "https://chat.deepseek.com/", categoryIds: ["chatbot"], apiBaseUrl: "https://api.deepseek.com" },
   { id: "perplexity", name: "Perplexity", url: "https://www.perplexity.ai/", categoryIds: ["search"] },
   { id: "copilot", name: "Copilot", url: "https://copilot.microsoft.com/", categoryIds: ["chatbot"] },
   { id: "mistral", name: "Mistral", url: "https://chat.mistral.ai/", categoryIds: ["chatbot", "api-providers"] },
   { id: "openrouter", name: "OpenRouter Chat", url: "https://openrouter.ai/chat", categoryIds: ["chatbot"] },
-  { id: "kimi", name: "Kimi", url: "https://www.kimi.com/", categoryIds: ["chatbot"], description: "Китайский AI-ассистент Moonshot AI.", limits: "Лимиты веб-чата могут меняться; см. условия аккаунта.", regionTag: "CN" },
-  { id: "qwen", name: "Qwen", url: "https://chat.qwen.ai/", categoryIds: ["chatbot"], description: "Веб-чат семейства моделей Qwen от Alibaba.", limits: "Лимиты зависят от выбранной модели и текущих условий сервиса.", regionTag: "CN" },
+  { id: "kimi", name: "Kimi", url: "https://www.kimi.com/", categoryIds: ["chatbot"] },
+  { id: "qwen", name: "Qwen", url: "https://chat.qwen.ai/", categoryIds: ["chatbot"] },
   { id: "google-ai-studio", name: "Google AI Studio", url: "https://aistudio.google.com/", categoryIds: ["chatbot", "api-providers"] },
   { id: "poe", name: "Poe", url: "https://poe.com/", categoryIds: ["chatbot"] },
   { id: "suno", name: "Suno", url: "https://suno.com/", categoryIds: ["music-generator"] },
@@ -116,23 +133,23 @@ const DEFAULT_WEBSITES: ReadonlyArray<{ id: string; name: string; url: string; c
   { id: "cohere", name: "Cohere", url: "https://dashboard.cohere.com/", categoryIds: ["api-providers"] },
   { id: "cerebras-inference", name: "Cerebras Inference", url: "https://www.cerebras.ai/inference", categoryIds: ["api-providers"] },
   { id: "sambanova-cloud", name: "SambaNova Cloud", url: "https://cloud.sambanova.ai/", categoryIds: ["api-providers"] },
-  { id: "modelscope", name: "ModelScope API-Inference", url: "https://modelscope.cn/", categoryIds: ["api-providers", "cn-services"], apiBaseUrl: "https://api-inference.modelscope.cn/v1", description: "API-Inference для моделей из каталога ModelScope.", limits: "Требуется регистрация и подтверждение аккаунта; квоты динамические.", regionTag: "CN" },
+  { id: "modelscope", name: "ModelScope API-Inference", url: "https://modelscope.cn/", categoryIds: ["api-providers", "cn-services"], apiBaseUrl: "https://api-inference.modelscope.cn/v1" },
   { id: "huggingface-inference", name: "Hugging Face Inference Providers", url: "https://huggingface.co/docs/inference-providers", categoryIds: ["api-providers"] },
-  { id: "bothub", name: "BotHub", url: "https://bothub.chat/", categoryIds: ["chatbot"], description: "Агрегатор AI-чатов и моделей.", limits: "Лимиты зависят от модели и тарифа.", regionTag: "RU" },
-  { id: "gptunnel", name: "GPTunnel", url: "https://gptunnel.ru/", categoryIds: ["chatbot"], description: "Российская площадка доступа к AI-моделям.", limits: "Условия и доступность зависят от выбранной модели.", regionTag: "RU" },
+  { id: "bothub", name: "BotHub", url: "https://bothub.chat/", categoryIds: ["chatbot"] },
+  { id: "gptunnel", name: "GPTunnel", url: "https://gptunnel.ru/", categoryIds: ["chatbot"] },
   { id: "shedevrum", name: "Шедеврум", url: "https://shedevrum.ai/", categoryIds: ["image-generator"] },
   { id: "rudalle", name: "Kandinsky / ruDALL-E", url: "https://rudalle.ru/", categoryIds: ["image-generator"] },
   { id: "sourcecraft", name: "SourceCraft", url: "https://sourcecraft.dev/", categoryIds: ["many-in-one"] },
-  { id: "zai-chat", name: "Z.ai / GLM", url: "https://chat.z.ai/", categoryIds: ["cn-services"], description: "Чат-ассистент на моделях GLM от Zhipu AI (Китай).", limits: "Лимиты веб-чата зависят от выбранной модели; см. условия сервиса.", regionTag: "CN" },
-  { id: "doubao", name: "Doubao", url: "https://www.doubao.com/", categoryIds: ["cn-services"], description: "AI-ассистент от ByteDance (Китай).", limits: "Лимиты веб-чата динамические; см. условия сервиса.", regionTag: "CN" },
-  { id: "tencent-yuanbao", name: "Tencent Yuanbao", url: "https://yuanbao.tencent.com/", categoryIds: ["cn-services"], description: "AI-ассистент Tencent (Китай).", limits: "Лимиты веб-чата динамические; см. условия сервиса.", regionTag: "CN" },
-  { id: "kling", name: "Kling AI", url: "https://klingai.com/", categoryIds: ["video-generator", "cn-services"], description: "Генерация видео по тексту и изображениям от Kuaishou (Китай).", limits: "Ежедневные кредиты зависят от аккаунта и региона.", regionTag: "CN" },
-  { id: "hailuo", name: "Hailuo AI", url: "https://hailuoai.video/", categoryIds: ["video-generator", "cn-services"], description: "Генерация видео от MiniMax (Китай).", limits: "Лимиты генераций зависят от тарифа и региона.", regionTag: "CN" },
-  { id: "pixverse", name: "PixVerse", url: "https://pixverse.ai/", categoryIds: ["video-generator", "cn-services"], description: "Генерация видео по тексту и фото (Китай).", limits: "Ежедневные генерации ограничены кредитами аккаунта.", regionTag: "CN" },
-  { id: "vidu", name: "Vidu", url: "https://www.vidu.com/", categoryIds: ["video-generator", "cn-services"], description: "Генерация видео от Shengshu (Китай).", limits: "Лимиты генераций зависят от тарифа и региона.", regionTag: "CN" },
-  { id: "capcut", name: "CapCut", url: "https://www.capcut.com/", categoryIds: ["video-generator", "cn-services"], description: "Видеоредактор с AI-инструментами от ByteDance (Китай).", limits: "Бесплатные AI-функции ограничены и меняются со временем.", regionTag: "CN" },
-  { id: "zhipu-api", name: "Zhipu GLM API", url: "https://open.bigmodel.cn/", categoryIds: ["api-providers", "cn-services"], apiBaseUrl: "https://open.bigmodel.cn/api/paas/v4", description: "OpenAI-совместимый API платформы Zhipu AI.", limits: "Бесплатные Flash-модели; квоты и доступность проверяйте в консоли.", regionTag: "CN" },
-  { id: "siliconflow-api", name: "SiliconFlow API", url: "https://siliconflow.cn/", categoryIds: ["api-providers", "cn-services"], apiBaseUrl: "https://api.siliconflow.cn/v1", description: "API-платформа с каталогом моделей разных разработчиков.", limits: "Бесплатный пул доступен не для всех моделей; квоты динамические.", regionTag: "CN" },
+  { id: "zai-chat", name: "Z.ai / GLM", url: "https://chat.z.ai/", categoryIds: ["cn-services"] },
+  { id: "doubao", name: "Doubao", url: "https://www.doubao.com/", categoryIds: ["cn-services"] },
+  { id: "tencent-yuanbao", name: "Tencent Yuanbao", url: "https://yuanbao.tencent.com/", categoryIds: ["cn-services"] },
+  { id: "kling", name: "Kling AI", url: "https://klingai.com/", categoryIds: ["video-generator", "cn-services"] },
+  { id: "hailuo", name: "Hailuo AI", url: "https://hailuoai.video/", categoryIds: ["video-generator", "cn-services"] },
+  { id: "pixverse", name: "PixVerse", url: "https://pixverse.ai/", categoryIds: ["video-generator", "cn-services"] },
+  { id: "vidu", name: "Vidu", url: "https://www.vidu.com/", categoryIds: ["video-generator", "cn-services"] },
+  { id: "capcut", name: "CapCut", url: "https://www.capcut.com/", categoryIds: ["video-generator", "cn-services"] },
+  { id: "zhipu-api", name: "Zhipu GLM API", url: "https://open.bigmodel.cn/", categoryIds: ["api-providers", "cn-services"], apiBaseUrl: "https://open.bigmodel.cn/api/paas/v4" },
+  { id: "siliconflow-api", name: "SiliconFlow API", url: "https://siliconflow.cn/", categoryIds: ["api-providers", "cn-services"], apiBaseUrl: "https://api.siliconflow.cn/v1" },
   { id: "brave", name: "Brave Search", url: "https://search.brave.com/", categoryIds: ["search"] },
   { id: "bing", name: "Bing", url: "https://www.bing.com/", categoryIds: ["search"] },
   { id: "google-search", name: "Google", url: "https://www.google.com/search", categoryIds: ["search"] },
@@ -140,47 +157,424 @@ const DEFAULT_WEBSITES: ReadonlyArray<{ id: string; name: string; url: string; c
   { id: "yandex", name: "Яндекс", url: "https://yandex.ru/", categoryIds: ["search"] },
 ];
 
-const DEFAULT_PROVIDER_INFO: Record<string, { description: string; limits: string }> = {
-  "chatgpt": { description: "Универсальный AI-ассистент OpenAI: диалоги, анализ, работа с файлами и мультимодальные задачи.", limits: "Бесплатный тариф ограничен квотами и динамическими лимитами." },
-  "claude": { description: "AI-ассистент Anthropic для анализа, письма, программирования и длинных документов.", limits: "Бесплатное использование ограничено сообщениями и текущей нагрузкой." },
-  "gemini": { description: "Мультимодальный AI-ассистент Google с интеграцией сервисов и моделей Gemini.", limits: "Квоты зависят от тарифа, модели и региона." },
-  "grok": { description: "AI-ассистент xAI для диалогов, анализа и поиска актуальной информации.", limits: "Бесплатные запросы ограничены и могут меняться." },
-  "perplexity": { description: "AI-поиск с ответами на основе веб-источников и ссылками на материалы.", limits: "Бесплатный тариф ограничивает Pro-поиски и отдельные функции." },
-  "copilot": { description: "AI-помощник Microsoft для поиска, ответов и повседневных задач.", limits: "Доступность функций и квоты зависят от аккаунта и региона." },
-  "mistral": { description: "Веб-ассистент Le Chat и доступ к семейству моделей Mistral.", limits: "Бесплатные запросы и расширенные функции имеют динамические квоты." },
-  "openrouter": { description: "Единый интерфейс для общения с моделями разных поставщиков через OpenRouter.", limits: "Бесплатные модели имеют отдельные дневные и скоростные ограничения." },
-  "suno": { description: "Генерация музыки и песен по текстовому описанию.", limits: "Бесплатный тариф использует ограниченное количество кредитов." },
-  "elevenlabs": { description: "Синтез речи, клонирование голоса и инструменты аудио.", limits: "Бесплатный тариф ограничен месячной квотой символов и функций." },
-  "notebooklm": { description: "Исследовательский блокнот Google для анализа загруженных источников и документов.", limits: "Количество блокнотов, источников и запросов ограничено тарифом." },
-  "deepwiki": { description: "AI-объяснение структуры репозиториев и технической документации.", limits: "Публичная доступность и лимиты зависят от сервиса и источника." },
-  "gamma": { description: "Создание презентаций, документов и визуальных страниц с помощью AI.", limits: "Бесплатный тариф ограничен стартовыми AI-кредитами." },
-  "google-labs": { description: "Экспериментальные AI-инструменты и прототипы Google.", limits: "Лимиты и доступность отличаются для каждого эксперимента." },
-  "nvidia-nim": { description: "Каталог и API-инференс моделей NVIDIA NIM.", limits: "Квоты разработчика и бесплатные кредиты зависят от аккаунта." },
-  "groqcloud": { description: "Высокоскоростной inference API для языковых моделей Groq.", limits: "Бесплатный developer tier ограничен запросами в минуту и в день." },
-  "cloudflare-workers-ai": { description: "Запуск моделей через Cloudflare Workers AI API.", limits: "Доступность и бесплатная квота зависят от плана Cloudflare." },
-  "cohere": { description: "API языковых моделей Cohere, включая генерацию, embeddings и reranking.", limits: "Trial API имеет квоты и ограничения на коммерческое использование." },
-  "cerebras-inference": { description: "Inference API Cerebras для быстрых ответов языковых моделей.", limits: "Developer quota и rate limits могут изменяться." },
-  "sambanova-cloud": { description: "Облачный inference API SambaNova для открытых языковых моделей.", limits: "Бесплатный доступ и ограничения зависят от текущей программы." },
-  "modelscope": { description: "Каталог моделей ModelScope и API-Inference для выбранных моделей.", limits: "Нужна регистрация; доступные кредиты и квоты задаются платформой." },
-  "huggingface-inference": { description: "Единый каталог моделей и Inference Providers Hugging Face.", limits: "Использование ограничено доступными кредитами и тарифом провайдера." },
+const DEFAULT_PROVIDER_INFO: Record<string, ProviderFacts> = {
+  "chatgpt": {
+    description: "Флагманский AI-ассистент OpenAI: диалоги, анализ документов и таблиц, генерация изображений, голос и программирование (Codex).",
+    accessTier: "freemium",
+    pricing: "Бесплатно $0 · Go $8/мес · Plus $20/мес · Pro $100–500/мес.",
+    limits: "Бесплатно: безлимитный текст на GPT-6 Luna, 3 загрузки файлов в день; расширенные модели, картинки, голос и Deep Research ограничены. В части регионов показывается реклама.",
+    registration: "Аккаунт OpenAI: почта, Google, Apple или Microsoft. Карта не нужна. Из России нужен VPN и зарубежный аккаунт.",
+    regionTag: "US"
+  },
+  "alice-ai": {
+    description: "Алиса AI — ассистент Яндекса на моделях YandexGPT и YandexART: ответы с поиском в интернете, картинки, голос и работа с документами.",
+    accessTier: "freemium",
+    pricing: "Бесплатно · расширенные функции — с подпиской Яндекс Плюс.",
+    limits: "Бесплатно по российскому номеру телефона; большие лимиты, качественная генерация картинок и часть голосовых функций входят в Яндекс Плюс.",
+    registration: "Российский номер телефона или Яндекс ID. Карта не нужна, VPN не нужен.",
+    regionTag: "RU"
+  },
+  "gigachat": {
+    description: "Ассистент Сбера на моделях GigaChat: диалоги, код, документы, генерация картинок Kandinsky 6.0 и голосовой режим.",
+    accessTier: "freemium",
+    pricing: "Чат бесплатный · API — бесплатный пакет 365 млн токенов в год, далее по тарифу.",
+    limits: "Чат бесплатный по Сбер ID, генерация картинок Kandinsky в чате — без счётчика. В API — 365 млн токенов в год суммарно по моделям и один поток запросов.",
+    registration: "Сбер ID. Карта не нужна, VPN не нужен.",
+    regionTag: "RU"
+  },
+  "claude": {
+    description: "AI-ассистент Anthropic для текстов, разбора длинных документов, кода и агентных задач (Claude Code, Claude Duet).",
+    accessTier: "freemium",
+    pricing: "Бесплатно $0 · Pro $20/мес ($17 при годовой оплате) · Max $100/мес · Ultra $200/мес.",
+    limits: "Бесплатно — Sonnet 5.5 и Haiku 5.5: лимит по 5-часовым окнам плюс недельный потолок, до 5 проектов; Opus только на платных тарифах.",
+    registration: "Почта или Google-аккаунт. Карта не нужна. Из России — через VPN и зарубежный аккаунт.",
+    regionTag: "US"
+  },
+  "gemini": {
+    description: "Мультимодальный ассистент Google: текст, картинки, голос, файлы и связка с сервисами Google.",
+    accessTier: "freemium",
+    pricing: "Бесплатно $0 · AI Plus $4.99/мес · AI Pro $19.99/мес · AI Ultra $99.99/мес.",
+    limits: "Бесплатно: только автоматический выбор модели, контекст 32K, лимиты по вычислениям обновляются каждые 5 часов и до недельного потолка; Nano Banana и Deep Research — с ограничениями.",
+    registration: "Google-аккаунт. Карта не нужна. Из России — через VPN.",
+    regionTag: "US"
+  },
+  "grok": {
+    description: "AI-ассистент xAI с доступом к свежим данным X, генерацией картинок и агентным режимом Grok Build.",
+    accessTier: "freemium",
+    pricing: "Бесплатно $0 · X Subscription: Plus $8/мес, Premium $30/мес, Super $100/мес, Ultra $200/мес.",
+    limits: "Бесплатно: ограниченное число сообщений и агентных запросов в день, отдельный недельный пул; генерация видео недоступна.",
+    registration: "Аккаунт X или почта на grok.com. Карта не нужна.",
+    regionTag: "US"
+  },
+  "deepseek": {
+    description: "Ассистент DeepSeek (Китай) на открытых моделях рассуждений — силён в логике, математике и коде.",
+    accessTier: "freemium",
+    pricing: "Чат бесплатно · API платно по токенам.",
+    limits: "Чат полностью бесплатный, но нужен аккаунт; с ноября 2026 действует дневная квота, до 50 файлов за сессию.",
+    registration: "Почта или Google. Карта не нужна, из России открывается без VPN.",
+    regionTag: "CN"
+  },
+  "perplexity": {
+    description: "AI-поисковик: отвечает на вопросы, собирая факты из веб-источников, и даёт ссылки на них.",
+    accessTier: "freemium",
+    pricing: "Бесплатно $0 · Pro $20/мес ($17/мес при годовой оплате) · Max $200/мес.",
+    limits: "Бесплатно: почти безлимитный базовый поиск, 3 Pro-поиска в день, 1 Deep Research в месяц, загрузка файлов до 40 МБ, без генерации картинок.",
+    registration: "Почта или Google-аккаунт. Карта не нужна.",
+    regionTag: "US"
+  },
+  "copilot": {
+    description: "Microsoft Copilot — помощник с веб-поиском Bing и генерацией картинок, встроен в Windows и Office.",
+    accessTier: "freemium",
+    pricing: "Бесплатно $0 · Microsoft 365 Personal $9.99/мес · Microsoft 365 Premium $19.99/мес.",
+    limits: "Бесплатная версия ограничена дневным числом чатов (сброс по расписанию) и зависит от нагрузки; генерация картинок входит с лимитами.",
+    registration: "Аккаунт Microsoft. Карта не нужна.",
+    regionTag: "US"
+  },
+  "mistral": {
+    description: "Ассистент Mistral (Франция), с 2026 года — Mistral Vibe: чат, веб-поиск, картинки и 100+ коннекторов к сервисам.",
+    accessTier: "freemium",
+    pricing: "Бесплатно $0 · Pro $14.99/мес.",
+    limits: "Бесплатно — ограниченное число сообщений в день, веб-поиск, генерация изображений и коннекторы.",
+    registration: "Почта, Google или Apple. Карта не нужна.",
+    regionTag: "EU"
+  },
+  "openrouter": {
+    description: "Единый чат и API к сотням моделей разных лабораторий: DeepSeek, Qwen, Claude, Gemini и другим.",
+    accessTier: "freemium",
+    pricing: "Бесплатные модели с суффиксом :free · остальные — по цене провайдера без наценки.",
+    limits: "Бесплатные модели: 20 запросов/мин и 50 запросов/день; после пополнения на $10 за всё время — 1000 запросов/день.",
+    registration: "Почта или Google. Карта не нужна для бесплатных моделей.",
+    regionTag: "US"
+  },
+  "kimi": {
+    description: "Ассистент Moonshot AI (Китай) с длинным контекстом, чтением файлов и агентными режимами.",
+    accessTier: "freemium",
+    pricing: "Бесплатно · Kimi Plus $19/мес.",
+    limits: "Базовый чат бесплатный и практически безлимитный; расширенные агентные режимы имеют дневные ограничения.",
+    registration: "Почта или телефон. Карта не нужна.",
+    regionTag: "CN"
+  },
+  "qwen": {
+    description: "Чат семейства Qwen от Alibaba Cloud: тексты, код, изображения, документы и длинный контекст.",
+    accessTier: "free",
+    pricing: "Полностью бесплатно, платного потребительского тарифа нет.",
+    limits: "Бесплатно без публичного дневного лимита; при высокой нагрузке возможны ограничения скорости (fair use).",
+    registration: "Почта или Google. Карта не нужна.",
+    regionTag: "CN"
+  },
+  "google-ai-studio": {
+    description: "Площадка Google для работы с Gemini: чат, промпты, сравнение моделей и бесплатные API-ключи Gemini API.",
+    accessTier: "freemium",
+    pricing: "Бесплатный тариф Gemini API · платно — по токенам согласно прайсу Google.",
+    limits: "Бесплатно — модели Flash и Flash-Lite (квоты RPM/TPM/RPD на проект, сброс в полночь по Тихоокеанскому времени); Pro, картинки и видео — платно. В бесплатном тарифе данные могут использоваться для обучения.",
+    registration: "Google-аккаунт, карта не обязательна.",
+    regionTag: "US"
+  },
+  "poe": {
+    description: "Агрегатор чат-ботов: GPT, Claude, Gemini, Flux и сотни авторских ботов в одном приложении.",
+    accessTier: "freemium",
+    pricing: "Бесплатно 300 поинтов/день · Starter $4.99/мес · старшие тарифы — больше поинтов.",
+    limits: "Бесплатно: 300 поинтов в день, остаток не переносится; часть моделей доступна только по подписке.",
+    registration: "Почта, Google, Apple или телефон.",
+    regionTag: "US"
+  },
+  "suno": {
+    description: "Генерация песен по описанию: текст, вокал, аранжировка и обложка.",
+    accessTier: "freemium",
+    pricing: "Бесплатно 50 кредитов/день · платные тарифы — больше кредитов, коммерческие права и скачивание.",
+    limits: "Бесплатно: 50 кредитов в день (около 10 песен на v6-mini), только некоммерческое использование.",
+    registration: "Google, Microsoft, Discord или почта. Карта не нужна.",
+    regionTag: "US"
+  },
+  "elevenlabs": {
+    description: "Озвучка текста, клонирование голоса и дубляж на десятках языков.",
+    accessTier: "freemium",
+    pricing: "Бесплатно 10 000 кредитов/мес · Starter $6/мес и выше.",
+    limits: "Бесплатно: 10 000 кредитов в месяц (около 10 минут озвучки), остаток не переносится, без коммерческой лицензии.",
+    registration: "Почта или Google. Карта не нужна.",
+    regionTag: "US"
+  },
+  "notebooklm": {
+    description: "Gemini Notebook (бывший NotebookLM) — исследовательский блокнот Google: конспекты, ответы с цитатами, аудио- и видео-обзоры ваших источников.",
+    accessTier: "freemium",
+    pricing: "Бесплатно $0 · расширенные лимиты с Google AI Pro $19.99/мес.",
+    limits: "Бесплатно: до 100 блокнотов, до 50 источников в каждом (файл до 500 000 слов), лимиты по вычислениям обновляются каждые 5 часов плюс недельный потолок.",
+    registration: "Google-аккаунт.",
+    regionTag: "US"
+  },
+  "deepwiki": {
+    description: "AI-энциклопедия по GitHub-репозиториям: отвечает на вопросы о коде и рисует схемы архитектуры.",
+    accessTier: "free",
+    pricing: "Бесплатно для публичных репозиториев.",
+    limits: "Публичные проекты — без регистрации и опубликованных лимитов; приватные требуют подключения GitHub-аккаунта.",
+    registration: "Не требуется для публичных репозиториев.",
+    regionTag: "US"
+  },
+  "gamma": {
+    description: "Генератор презентаций, документов и лендингов из промпта или конспекта.",
+    accessTier: "trial",
+    pricing: "Бесплатный старт · платные тарифы снимают лимит слайдов и водяной знак (цены на gamma.app).",
+    limits: "400 стартовых кредитов разово (не обновляются), до 10 слайдов за промпт, водяной знак «Made with Gamma».",
+    registration: "Google-аккаунт или почта.",
+    regionTag: "US"
+  },
+  "google-labs": {
+    description: "Витрина экспериментов Google: ранние версии Gemini, генераторы видео, картинок и другие AI-прототипы.",
+    accessTier: "free",
+    pricing: "Бесплатно (экспериментальные функции).",
+    limits: "У каждого эксперимента свои лимиты и страны; часть — по списку ожидания.",
+    registration: "Google-аккаунт.",
+    regionTag: "US"
+  },
+  "nvidia-nim": {
+    description: "Каталог моделей NVIDIA NIM и OpenAI-совместимый API для быстрого прототипирования.",
+    accessTier: "freemium",
+    pricing: "Бесплатно для разработчиков · продакшн — платно.",
+    limits: "Бесплатное прототипирование через NVIDIA Developer Program (нужна верификация телефона); рабочие лимиты — в аккаунте.",
+    registration: "Аккаунт NVIDIA; карта не обязательна.",
+    regionTag: "US"
+  },
+  "groqcloud": {
+    description: "Сверхбыстрый inference API Groq на собственных чипах LPU для открытых моделей.",
+    accessTier: "freemium",
+    pricing: "Есть бесплатный тариф · платный Developer — по токенам.",
+    limits: "Бесплатно на модель: 30 запросов/мин, 1 000 запросов/день, 8K токенов/мин, 200K токенов/день (gpt-oss, Qwen и другие).",
+    registration: "Google, GitHub или почта. Карта не нужна.",
+    regionTag: "US"
+  },
+  "cloudflare-workers-ai": {
+    description: "Запуск моделей на edge-сети Cloudflare через Workers AI API.",
+    accessTier: "freemium",
+    pricing: "Бесплатно 10 000 Neurons/день · Workers Paid $5/мес — увеличенные квоты.",
+    limits: "Бесплатно: 10 000 Neurons в день и до 300 запросов в минуту.",
+    registration: "Аккаунт Cloudflare; карта не нужна.",
+    regionTag: "US"
+  },
+  "cohere": {
+    description: "API языковых моделей Cohere (Command), эмбеддингов и реранкера.",
+    accessTier: "trial",
+    pricing: "Trial-ключ бесплатно · продуктивные ключи — по токенам.",
+    limits: "Trial: 1 000 вызовов в месяц, 20 запросов/мин, только некоммерческое использование.",
+    registration: "Почта; карта не нужна для trial-ключа.",
+    regionTag: "CA"
+  },
+  "cerebras-inference": {
+    description: "Самый быстрый inference открытых моделей на wafer-scale чипах Cerebras.",
+    accessTier: "trial",
+    pricing: "Пробный кредит $5 · дальше — оплата по токенам.",
+    limits: "Бесплатного тарифа больше нет (закрыт летом 2026): новым аккаунтам — пробный кредит $5, обязательна карта.",
+    registration: "Почта и банковская карта.",
+    regionTag: "US"
+  },
+  "sambanova-cloud": {
+    description: "Облачный API SambaNova для открытых LLM (Llama, DeepSeek, Qwen).",
+    accessTier: "paid",
+    pricing: "Оплата по токенам; стартовые кредиты — по акциям.",
+    limits: "Бесплатный тариф отменён: для новых аккаунтов нужна платёжная карта.",
+    registration: "Почта и банковская карта.",
+    regionTag: "US"
+  },
+  "modelscope": {
+    description: "ModelScope (Alibaba) — каталог открытых моделей и бесплатный Inference API, совместимый с OpenAI.",
+    accessTier: "freemium",
+    pricing: "Бесплатно 2 000 запросов/день · платные квоты по запросу.",
+    limits: "Бесплатно до 2 000 запросов в день (около 500 на модель), карта не нужна.",
+    registration: "Почта; карта не нужна.",
+    regionTag: "CN"
+  },
+  "huggingface-inference": {
+    description: "Единый шлюз к 200+ моделям через десятки inference-провайдеров Hugging Face.",
+    accessTier: "paid",
+    pricing: "Кредиты по прайсу провайдеров без наценки · PRO $9/мес (включает $2 кредитов в месяц).",
+    limits: "С октября 2026 бесплатные аккаунты не получают ежемесячных кредитов: для вызовов нужно купить кредиты или оформить PRO.",
+    registration: "Почта или GitHub; для вызовов — карта.",
+    regionTag: "US"
+  },
+  "bothub": {
+    description: "Российский агрегатор: ChatGPT, Claude, Gemini, Midjourney и другие модели в одном окне с оплатой рублями.",
+    accessTier: "trial",
+    pricing: "Стартовый бонус Caps при регистрации · дальше подписки и пакеты в рублях.",
+    limits: "При регистрации начисляют 30 000 Caps; расход — по токенам и генерациям согласно тарифу.",
+    registration: "Почта или Telegram; оплата российской картой. VPN не нужен.",
+    regionTag: "RU"
+  },
+  "gptunnel": {
+    description: "Платформа доступа к 100+ нейросетям (ChatGPT, Claude, Suno, Midjourney, Kling) с оплатой за генерации.",
+    accessTier: "freemium",
+    pricing: "Оплата за фактические генерации без подписки, цены в рублях.",
+    limits: "Бесплатно — базовая версия ChatGPT и промо-бонусы; остальные модели платные.",
+    registration: "Почта; оплата российской картой. VPN не нужен.",
+    regionTag: "RU"
+  },
+  "shedevrum": {
+    description: "Генератор картинок и коротких видео от Яндекса (YandexART) с лентой работ и промптами сообщества.",
+    accessTier: "freemium",
+    pricing: "Бесплатно · Шедеврум Про — +100 ₽/мес к Яндекс Плюс (6 картинок за запрос, 4K, без водяного знака).",
+    limits: "На сайте — до 70 генераций в день, в мобильном приложении — без ограничений; на бесплатных работах водяной знак.",
+    registration: "Яндекс ID.",
+    regionTag: "RU"
+  },
+  "rudalle": {
+    description: "Kandinsky от Сбера — нейросеть картинок и коротких видео, понимающая русский язык и культурный контекст; Kandinsky 6.0 встроена в GigaChat.",
+    accessTier: "free",
+    pricing: "Бесплатно.",
+    limits: "Генерации в GigaChat бесплатны и без счётчика; вход по Сбер ID.",
+    registration: "Сбер ID.",
+    regionTag: "RU"
+  },
+  "sourcecraft": {
+    description: "Платформа Сбера для совместной разработки с AI-ассистентом: код, ревью и документация в одном пространстве.",
+    accessTier: "freemium",
+    pricing: "Есть бесплатный тариф; расширенные возможности — по условиям платформы.",
+    limits: "Базовые репозитории и AI-подсказки доступны бесплатно; точные лимиты — в личном кабинете.",
+    registration: "Аккаунт SourceCraft (Сбер ID или почта).",
+    regionTag: "RU"
+  },
+  "zai-chat": {
+    description: "Z.ai — чат на моделях GLM от Zhipu AI (Китай) с веб-поиском и агентными режимами.",
+    accessTier: "freemium",
+    pricing: "Бесплатно · GLM Coding Plan и API — платно.",
+    limits: "Бесплатно: Flash-модели GLM и ограниченные квоты на старшие модели; лимиты отображаются в консоли.",
+    registration: "Почта или Google; карта не нужна для бесплатных моделей.",
+    regionTag: "CN"
+  },
+  "doubao": {
+    description: "Ассистент ByteDance (Китай): чат, голос, картинки и генерация видео Seedance.",
+    accessTier: "freemium",
+    pricing: "Бесплатно · API платно.",
+    limits: "Бесплатно с щедрыми дневными квотами (в API — миллионы токенов в день на модель).",
+    registration: "Китайский номер телефона (+86) или аккаунт ByteDance.",
+    regionTag: "CN"
+  },
+  "tencent-yuanbao": {
+    description: "AI-ассистент Tencent на моделях Hunyuan (Китай).",
+    accessTier: "free",
+    pricing: "Бесплатно.",
+    limits: "Полностью бесплатный чат; отдельные функции требуют подписки.",
+    registration: "Китайский номер телефона или WeChat.",
+    regionTag: "CN"
+  },
+  "kling": {
+    description: "Генерация видео по тексту и картинкам от Kuaishou (Kling AI).",
+    accessTier: "freemium",
+    pricing: "Basic $0 · Standard $10/мес · Pro $37/мес · Premier $207/мес.",
+    limits: "Бесплатные кредиты начисляются при входе раз в месяц (сумма не публикуется); водяной знак, 1080p/4K и коммерческое использование — на платных тарифах.",
+    registration: "Почта или Google; карта не нужна для бесплатного тарифа.",
+    regionTag: "CN"
+  },
+  "hailuo": {
+    description: "Генерация видео от MiniMax (Китай).",
+    accessTier: "trial",
+    pricing: "Платные подписки — на сайте hailuoai.video.",
+    limits: "Бесплатно только приветственный пакет кредитов (сгорает через 3 дня); до 3 задач в очереди, одно видео за раз, водяной знак.",
+    registration: "Почта; карта не нужна для регистрации.",
+    regionTag: "CN"
+  },
+  "pixverse": {
+    description: "Короткие видео и эффекты по тексту или фото (Китай).",
+    accessTier: "freemium",
+    pricing: "Basic $0 · Standard $10/мес · Pro $30/мес · Premium $60/мес.",
+    limits: "Бесплатный Basic: 60 стартовых кредитов и 30 ежедневно (сгорают в конце дня), до 540p, водяной знак.",
+    registration: "Почта или Google.",
+    regionTag: "CN"
+  },
+  "vidu": {
+    description: "Генерация видео от Shengshu (Китай) с акцентом на аниме и референсы.",
+    accessTier: "freemium",
+    pricing: "Платные подписки — на сайте vidu.com.",
+    limits: "Пробные кредиты при регистрации и ежедневные кредиты за вход; до 720p, водяной знак, без коммерческого использования.",
+    registration: "Почта или Google.",
+    regionTag: "CN"
+  },
+  "capcut": {
+    description: "Видеоредактор с AI-функциями от ByteDance: автосубтитры, удаление фона, генерация видео и озвучки.",
+    accessTier: "freemium",
+    pricing: "Бесплатно с водяным знаком · Pro по подписке.",
+    limits: "Бесплатные AI-функции ограничены и меняются; часть эффектов и экспортов — только в Pro.",
+    registration: "TikTok, Google, Apple или почта.",
+    regionTag: "CN"
+  },
+  "zhipu-api": {
+    description: "OpenAI-совместимый API Zhipu AI (BigModel) с моделями GLM.",
+    accessTier: "freemium",
+    pricing: "Flash-модели бесплатны · старшие GLM — по токенам.",
+    limits: "Бесплатные модели GLM-4.7-Flash, GLM-4.5-Flash и GLM-4.6V-Flash без заявленного срока окончания; лимиты видны в консоли; новичкам — 20 млн бесплатных токенов.",
+    registration: "Почта; карта не нужна.",
+    regionTag: "CN"
+  },
+  "siliconflow-api": {
+    description: "SiliconFlow (Китай) — API с моделями DeepSeek, Qwen, GLM, FLUX и эмбеддингами.",
+    accessTier: "freemium",
+    pricing: "Бесплатные модели и стартовые бонусы · остальное — по токенам.",
+    limits: "Международная площадка — пробный $1; китайская — бесплатные модели, 1000 запросов/мин, 50K токенов/мин и ваучер 16 CNY.",
+    registration: "Почта; карта не обязательна.",
+    regionTag: "CN"
+  },
+  "brave": {
+    description: "Приватный поиск Brave с собственной независимой поисковой базой и AI-ответами.",
+    accessTier: "free",
+    pricing: "Поиск бесплатный · Search API: $5 бесплатных кредитов в месяц, далее $5 за 1000 запросов.",
+    limits: "Поиск — бесплатно и без регистрации; для Search API нужна карта (не списывается, пока действуют бесплатные кредиты).",
+    registration: "Не требуется.",
+    regionTag: "US"
+  },
+  "bing": {
+    description: "Поиск Bing от Microsoft с AI-ответами Copilot в выдаче.",
+    accessTier: "free",
+    pricing: "Бесплатно.",
+    limits: "Поиск — бесплатно без регистрации; AI-ответы ограничены квотами Copilot.",
+    registration: "Не требуется.",
+    regionTag: "US"
+  },
+  "google-search": {
+    description: "Поиск Google: веб-выдача, картинки, новости и AI-обзор.",
+    accessTier: "free",
+    pricing: "Бесплатно.",
+    limits: "Поиск бесплатный без регистрации; Custom Search JSON API закрыт для новых клиентов и отключается 1 января 2027 года.",
+    registration: "Не требуется.",
+    regionTag: "US"
+  },
+  "duckduckgo": {
+    description: "Приватный поиск без отслеживания; есть AI Chat с моделями разных лабораторий.",
+    accessTier: "free",
+    pricing: "Бесплатно.",
+    limits: "Поиск — бесплатно без регистрации; DuckDuckGo AI Chat — бесплатно с суточным лимитом.",
+    registration: "Не требуется.",
+    regionTag: "US"
+  },
+  "yandex": {
+    description: "Поиск Яндекс с Алисой и нейро-ответами в выдаче.",
+    accessTier: "freemium",
+    pricing: "Бесплатно · часть AI-функций входит в Яндекс Плюс.",
+    limits: "Поиск — бесплатно; персональные AI-функции требуют Яндекс ID и местами подписки Плюс.",
+    registration: "Не требуется (для персональных функций — Яндекс ID).",
+    regionTag: "RU"
+  },
 };
 
 export function createDefaultCatalog(): CatalogState {
   return {
     version: 1,
-    catalogSeedVersion: 6,
+    catalogSeedVersion: 7,
     categories: DEFAULT_CATEGORIES.map((item) => ({ ...item })),
-    providers: DEFAULT_WEBSITES.map((item) => ({
-      ...item,
-      type: "website" as const,
-      categoryIds: [...item.categoryIds],
-      favorite: false,
-      enabled: POPULAR_PROVIDER_IDS.includes(item.id),
-      profileId: item.id,
-      apiBaseUrl: item.apiBaseUrl,
-      description: item.description ?? DEFAULT_PROVIDER_INFO[item.id]?.description ?? ("Веб-интерфейс сервиса " + item.name + "."),
-      limits: item.limits ?? DEFAULT_PROVIDER_INFO[item.id]?.limits ?? "Точные лимиты не опубликованы; проверьте актуальные условия на сайте."
-    }))
+    providers: DEFAULT_WEBSITES.map((item) => {
+      const facts = DEFAULT_PROVIDER_INFO[item.id];
+      return {
+        ...item,
+        type: "website" as const,
+        categoryIds: [...item.categoryIds],
+        favorite: false,
+        enabled: POPULAR_PROVIDER_IDS.includes(item.id),
+        profileId: item.id,
+        apiBaseUrl: item.apiBaseUrl,
+        description: facts?.description ?? ("Веб-интерфейс сервиса " + item.name + "."),
+        limits: facts?.limits ?? "Точные лимиты не опубликованы; проверьте актуальные условия на сайте.",
+        pricing: facts?.pricing,
+        registration: facts?.registration,
+        accessTier: facts?.accessTier,
+        regionTag: facts?.regionTag
+      };
+    })
   };
 }
 
@@ -501,10 +895,13 @@ export function assertCatalogState(value: unknown): asserts value is CatalogStat
       }
     }
 
-    for (const field of ["description", "limits", "regionTag", "apiBaseUrl", "sourceUrl", "lastVerified"] as const) {
+    for (const field of ["description", "limits", "pricing", "registration", "regionTag", "apiBaseUrl", "sourceUrl", "lastVerified"] as const) {
       if (item[field] !== undefined && typeof item[field] !== "string") {
         throw new CatalogError("INVALID_CATALOG", "Catalog provider metadata contains an invalid " + field);
       }
+    }
+    if (item.accessTier !== undefined && !PROVIDER_ACCESS_TIERS.includes(item.accessTier as ProviderAccessTier)) {
+      throw new CatalogError("INVALID_CATALOG", "Catalog provider access tier is invalid");
     }
     if (item.apiBaseUrl !== undefined && (typeof item.apiBaseUrl !== "string" || !normalizeWebsiteUrl(item.apiBaseUrl))) {
       throw new CatalogError("INVALID_CATALOG", "Catalog provider API base URL is invalid");
