@@ -1033,7 +1033,7 @@ function App() {
         </div>
 
         <div className="sidebar-footer">
-          <span>Chromium workspace · {window.aihub?.platform ?? "Linux"}</span>
+          <span>Chromium workspace · {window.aihub?.platform ?? "unknown"}</span>
           <span className="sidebar-version">{formatBuildLabel(__APP_VERSION__, __APP_BUILD__)}</span>
         </div>
         {!sidebarCollapsed && <div className="sidebar-resizer" onMouseDown={onSidebarResizeStart} role="separator" tabIndex={0} aria-label="Resize sidebar" aria-orientation="vertical" aria-valuemin={200} aria-valuemax={420} aria-valuenow={sidebarWidth} onKeyDown={(event) => {
@@ -1397,7 +1397,12 @@ function App() {
               <section className="settings-card network-diagnostics-card" aria-label="Сетевые параметры AIHub Studio">
                 <div className="settings-card-heading"><div className="settings-card-icon">⌁</div><div><h2>Сетевые параметры AIHub Studio</h2><p>Диагностика Chromium, TLS ECH и загрузки ресурсов через общую сессию приложения.</p></div></div>
                 <div className="network-option-row"><div><strong>TLS Encrypted ClientHello (ECH)</strong><small>Экспериментальный режим отключения ECH для проверки совместимости с DPI. По умолчанию выключен; применяется после полного перезапуска.</small></div><span className="availability-badge availability-protected">Опционально</span></div>
-                <div className="network-command"><code>AIHUB_DISABLE_TLS_ECH=1 aihub-studio</code><button className="secondary-button" type="button" onClick={() => void navigator.clipboard.writeText("AIHUB_DISABLE_TLS_ECH=1 aihub-studio")}>Копировать команду</button></div>
+                {(() => {
+                  const command = window.aihub?.platform === "win32"
+                    ? "set AIHUB_DISABLE_TLS_ECH=1 && AIHub Studio.exe"
+                    : "AIHUB_DISABLE_TLS_ECH=1 aihub-studio";
+                  return <div className="network-command"><code>{command}</code><button className="secondary-button" type="button" onClick={() => void navigator.clipboard.writeText(command)}>Копировать команду</button></div>;
+                })()}
                 <div className="settings-help">Для возврата к стандартному TLS запустите приложение обычным способом. Отключение ECH меняет сетевое поведение всего Chromium и может снизить приватность соединений.</div>
               </section>
               <form className="settings-card" onSubmit={saveProxySettings}>
@@ -1559,7 +1564,7 @@ function App() {
                   </div>
                   <div>
                     <dt>Platform</dt>
-                    <dd>{window.aihub?.platform ?? "Linux"}</dd>
+                    <dd>{window.aihub?.platform ?? "unknown"}</dd>
                   </div>
                 </dl>
               </section>

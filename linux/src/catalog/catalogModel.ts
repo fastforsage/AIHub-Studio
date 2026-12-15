@@ -82,7 +82,7 @@ export const DEFAULT_CATEGORIES: ReadonlyArray<Category> = [
   { id: "many-in-one", name: "many in one" },
   { id: "api-providers", name: "API providers and aggregators" },
   { id: "search", name: "search" },
-  { id: "local-ai", name: "Local AI" }
+  { id: "local-ai", name: "Local AI" },
 ];
 
 import { POPULAR_PROVIDER_IDS } from "./catalogDefaults";
@@ -117,26 +117,26 @@ const DEFAULT_WEBSITES: ReadonlyArray<{ id: string; name: string; url: string; c
   { id: "sambanova-cloud", name: "SambaNova Cloud", url: "https://cloud.sambanova.ai/", categoryIds: ["api-providers"] },
   { id: "modelscope", name: "ModelScope API-Inference", url: "https://modelscope.cn/", categoryIds: ["api-providers"], apiBaseUrl: "https://api-inference.modelscope.cn/v1", description: "API-Inference для моделей из каталога ModelScope.", limits: "Требуется регистрация и подтверждение аккаунта; квоты динамические.", regionTag: "CN" },
   { id: "huggingface-inference", name: "Hugging Face Inference Providers", url: "https://huggingface.co/docs/inference-providers", categoryIds: ["api-providers"] },
-  ,{ id: "bothub", name: "BotHub", url: "https://bothub.chat/", categoryIds: ["chatbot"], description: "Агрегатор AI-чатов и моделей.", limits: "Лимиты зависят от модели и тарифа.", regionTag: "RU" }
-  ,{ id: "gptunnel", name: "GPTunnel", url: "https://gptunnel.ru/", categoryIds: ["chatbot"], description: "Российская площадка доступа к AI-моделям.", limits: "Условия и доступность зависят от выбранной модели.", regionTag: "RU" }
-  ,{ id: "shedevrum", name: "Шедеврум", url: "https://shedevrum.ai/", categoryIds: ["image-generator"] }
-  ,{ id: "rudalle", name: "Kandinsky / ruDALL-E", url: "https://rudalle.ru/", categoryIds: ["image-generator"] }
-  ,{ id: "sourcecraft", name: "SourceCraft", url: "https://sourcecraft.dev/", categoryIds: ["many-in-one"] }
-  ,{ id: "zai-chat", name: "Z.ai / GLM", url: "https://chat.z.ai/", categoryIds: ["chatbot"] }
-  ,{ id: "doubao", name: "Doubao", url: "https://www.doubao.com/", categoryIds: ["chatbot"] }
-  ,{ id: "tencent-yuanbao", name: "Tencent Yuanbao", url: "https://yuanbao.tencent.com/", categoryIds: ["chatbot"] }
-  ,{ id: "kling", name: "Kling AI", url: "https://klingai.com/", categoryIds: ["video-generator"] }
-  ,{ id: "hailuo", name: "Hailuo AI", url: "https://hailuoai.video/", categoryIds: ["video-generator"] }
-  ,{ id: "pixverse", name: "PixVerse", url: "https://pixverse.ai/", categoryIds: ["video-generator"] }
-  ,{ id: "vidu", name: "Vidu", url: "https://www.vidu.com/", categoryIds: ["video-generator"] }
-  ,{ id: "capcut", name: "CapCut", url: "https://www.capcut.com/", categoryIds: ["video-generator"] }
-  ,{ id: "zhipu-api", name: "Zhipu GLM API", url: "https://open.bigmodel.cn/", categoryIds: ["api-providers"], apiBaseUrl: "https://open.bigmodel.cn/api/paas/v4", description: "OpenAI-совместимый API платформы Zhipu AI.", limits: "Бесплатные Flash-модели; квоты и доступность проверяйте в консоли.", regionTag: "CN" }
-  ,{ id: "siliconflow-api", name: "SiliconFlow API", url: "https://siliconflow.cn/", categoryIds: ["api-providers"], apiBaseUrl: "https://api.siliconflow.cn/v1", description: "API-платформа с каталогом моделей разных разработчиков.", limits: "Бесплатный пул доступен не для всех моделей; квоты динамические.", regionTag: "CN" }
-  ,{ id: "brave", name: "Brave Search", url: "https://search.brave.com/", categoryIds: ["search"] }
-  ,{ id: "bing", name: "Bing", url: "https://www.bing.com/", categoryIds: ["search"] }
-  ,{ id: "google-search", name: "Google", url: "https://www.google.com/search", categoryIds: ["search"] }
-  ,{ id: "duckduckgo", name: "DuckDuckGo", url: "https://duckduckgo.com/", categoryIds: ["search"] }
-  ,{ id: "yandex", name: "Яндекс", url: "https://yandex.ru/", categoryIds: ["search"] }
+  { id: "bothub", name: "BotHub", url: "https://bothub.chat/", categoryIds: ["chatbot"], description: "Агрегатор AI-чатов и моделей.", limits: "Лимиты зависят от модели и тарифа.", regionTag: "RU" },
+  { id: "gptunnel", name: "GPTunnel", url: "https://gptunnel.ru/", categoryIds: ["chatbot"], description: "Российская площадка доступа к AI-моделям.", limits: "Условия и доступность зависят от выбранной модели.", regionTag: "RU" },
+  { id: "shedevrum", name: "Шедеврум", url: "https://shedevrum.ai/", categoryIds: ["image-generator"] },
+  { id: "rudalle", name: "Kandinsky / ruDALL-E", url: "https://rudalle.ru/", categoryIds: ["image-generator"] },
+  { id: "sourcecraft", name: "SourceCraft", url: "https://sourcecraft.dev/", categoryIds: ["many-in-one"] },
+  { id: "zai-chat", name: "Z.ai / GLM", url: "https://chat.z.ai/", categoryIds: ["chatbot"] },
+  { id: "doubao", name: "Doubao", url: "https://www.doubao.com/", categoryIds: ["chatbot"] },
+  { id: "tencent-yuanbao", name: "Tencent Yuanbao", url: "https://yuanbao.tencent.com/", categoryIds: ["chatbot"] },
+  { id: "kling", name: "Kling AI", url: "https://klingai.com/", categoryIds: ["video-generator"] },
+  { id: "hailuo", name: "Hailuo AI", url: "https://hailuoai.video/", categoryIds: ["video-generator"] },
+  { id: "pixverse", name: "PixVerse", url: "https://pixverse.ai/", categoryIds: ["video-generator"] },
+  { id: "vidu", name: "Vidu", url: "https://www.vidu.com/", categoryIds: ["video-generator"] },
+  { id: "capcut", name: "CapCut", url: "https://www.capcut.com/", categoryIds: ["video-generator"] },
+  { id: "zhipu-api", name: "Zhipu GLM API", url: "https://open.bigmodel.cn/", categoryIds: ["api-providers"], apiBaseUrl: "https://open.bigmodel.cn/api/paas/v4", description: "OpenAI-совместимый API платформы Zhipu AI.", limits: "Бесплатные Flash-модели; квоты и доступность проверяйте в консоли.", regionTag: "CN" },
+  { id: "siliconflow-api", name: "SiliconFlow API", url: "https://siliconflow.cn/", categoryIds: ["api-providers"], apiBaseUrl: "https://api.siliconflow.cn/v1", description: "API-платформа с каталогом моделей разных разработчиков.", limits: "Бесплатный пул доступен не для всех моделей; квоты динамические.", regionTag: "CN" },
+  { id: "brave", name: "Brave Search", url: "https://search.brave.com/", categoryIds: ["search"] },
+  { id: "bing", name: "Bing", url: "https://www.bing.com/", categoryIds: ["search"] },
+  { id: "google-search", name: "Google", url: "https://www.google.com/search", categoryIds: ["search"] },
+  { id: "duckduckgo", name: "DuckDuckGo", url: "https://duckduckgo.com/", categoryIds: ["search"] },
+  { id: "yandex", name: "Яндекс", url: "https://yandex.ru/", categoryIds: ["search"] },
 ];
 
 const DEFAULT_PROVIDER_INFO: Record<string, { description: string; limits: string }> = {

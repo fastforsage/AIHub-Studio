@@ -78,5 +78,8 @@
     "name": "AIHub Studio Contributors",
     "email": "github@users.noreply.github.com",
     "url": "https://github.com/fastforsage/AIHub-Studio"
+  },
+  "overrides": {
+    "tar": "8.1.8"
   }
 }
