@@ -1,4 +1,4 @@
-import { FormEvent, MouseEvent, useEffect, useMemo, useRef, useState } from "react";
+import { CSSProperties, FormEvent, MouseEvent, useEffect, useMemo, useRef, useState } from "react";
 import type {
   AddLocalApiInput,
   AddWebsiteInput,
@@ -6,6 +6,7 @@ import type {
   Provider,
   ProviderUpdate
 } from "../../catalog/catalogModel";
+import { BUILTIN_PROVIDER_DATA_VERIFIED, type ProviderAccessTier } from "../../catalog/providerFacts";
 import { POPULAR_PROVIDER_IDS } from "../../catalog/catalogDefaults";
 import type { BrowserManagerState } from "../../browser/browserTypes";
 import type { LocalChatMessage } from "../../local-ai/localAiManager";
@@ -15,7 +16,7 @@ import { getInitiallyExpandedCategories, toggleExpandedCategory } from "../../sh
 import type { DiagnosticsStatus, LogEntry, LogLevel, LoggingSettings } from "../../shared/diagnosticsApi";
 import type { AvailabilityStatus, ServiceAvailabilityReport } from "../../shared/availabilityApi";
 import type { CatalogSyncReport } from "../../shared/catalogApi";
-import { ProviderBrandIcon } from "./components/ProviderBrandIcon";
+import { ProviderBrandIcon, providerAccentColor } from "./components/ProviderBrandIcon";
 import { Icon } from "./components/Icon";
 
 type MenuTarget =
@@ -32,6 +33,7 @@ type ModalState =
   | { kind: "website-add"; categoryId?: string }
   | { kind: "local-add"; categoryId?: string }
   | { kind: "provider-edit"; id: string }
+  | { kind: "provider-info"; id: string }
   | null;
 
 const EMPTY_CATALOG: CatalogState = {
@@ -67,6 +69,84 @@ function availabilityLabel(status: AvailabilityStatus): string {
     case "regional-restriction": return "Региональное ограничение";
     case "unavailable": return "Недоступен";
   }
+}
+
+const ACCESS_TIER_LABELS: Record<ProviderAccessTier, string> = {
+  free: "Бесплатно",
+  freemium: "Есть бесплатно",
+  trial: "Пробный доступ",
+  paid: "Платно"
+};
+
+function accessTierLabel(tier: ProviderAccessTier | undefined): string {
+  return tier ? ACCESS_TIER_LABELS[tier] : "Условия на сайте";
+}
+
+function providerHostLabel(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return url.replace(/^https?:\/\//, "").replace(/\/$/, "");
+  }
+}
+
+function verifiedDateLabel(): string {
+  const [year, month, day] = BUILTIN_PROVIDER_DATA_VERIFIED.split("-");
+  return [day, month, year].join(".");
+}
+
+type ProviderInfoFieldKey = "pricing" | "limits" | "registration";
+
+const PROVIDER_INFO_FIELDS: Array<{ key: ProviderInfoFieldKey; icon: "card" | "gauge" | "user"; label: string; get: (provider: Provider) => string | undefined }> = [
+  { key: "pricing", icon: "card", label: "Стоимость", get: (provider) => provider.pricing ?? provider.limits },
+  { key: "limits", icon: "gauge", label: "Лимиты", get: (provider) => provider.limits },
+  { key: "registration", icon: "user", label: "Регистрация", get: (provider) => provider.registration }
+];
+
+function ProviderInfoCard({ provider }: { provider: Provider }) {
+  return (
+    <span className="provider-info-card">
+      <span className="provider-info-head">
+        <ProviderBrandIcon providerId={provider.id} name={provider.name} size="medium" />
+        <span className="provider-info-title">
+          <strong>{provider.name}</strong>
+          <small>{provider.type === "website" ? providerHostLabel(provider.url) : provider.host + ":" + provider.port}</small>
+        </span>
+        <span className={"tier-badge tier-badge-" + (provider.accessTier ?? "unknown")}>{accessTierLabel(provider.accessTier)}</span>
+      </span>
+      {provider.description && <span className="provider-info-description">{provider.description}</span>}
+      {provider.type === "website" && provider.modelDetails && provider.modelDetails.length > 0 && (
+        <span className="provider-info-models">
+          <strong>Модели</strong>
+          {provider.modelDetails.map((model) => (
+            <span className="provider-info-model" key={model.id}>
+              <span>{model.name}</span>
+              <small>{[model.context ? "Контекст " + model.context : "", model.maxOutput ? "Вывод " + model.maxOutput : "", model.modality ?? "", model.limits ?? ""].filter(Boolean).join(" · ")}</small>
+            </span>
+          ))}
+        </span>
+      )}
+      <span className="provider-info-rows">
+        {PROVIDER_INFO_FIELDS.map((field) => {
+          const value = field.get(provider);
+          if (!value) return null;
+          return (
+            <span className="provider-info-row" key={field.key}>
+              <span className="provider-info-icon"><Icon name={field.icon} size={14} /></span>
+              <span className="provider-info-row-text">
+                <small>{field.label}</small>
+                <span>{value}</span>
+              </span>
+            </span>
+          );
+        })}
+      </span>
+      <span className="provider-info-foot">
+        <span>{provider.regionTag ? "Регион " + provider.regionTag : "Регион не указан"}</span>
+        <span>Данные проверены {verifiedDateLabel()}</span>
+      </span>
+    </span>
+  );
 }
 
 function App() {
@@ -291,6 +371,7 @@ function App() {
 
   const selectedProvider = catalog.providers.find((provider) => provider.id === selectedProviderId) ?? null;
   const modalProvider = modal?.kind === "provider-edit" ? catalog.providers.find((provider) => provider.id === modal.id) ?? null : null;
+  const infoProvider = modal?.kind === "provider-info" ? catalog.providers.find((provider) => provider.id === modal.id) ?? null : null;
   const contextProviderId = menu && menu.target.kind === "provider" ? menu.target.id : null;
   const contextProvider = contextProviderId ? catalog.providers.find((provider) => provider.id === contextProviderId) ?? null : null;
   const activeBrowserTab = browserState.tabs.find((tab) => tab.id === browserState.activeTabId) ?? null;
@@ -445,7 +526,9 @@ function App() {
     setNotice(null);
     setModal(next);
 
-    if (next.kind === "category-add") {
+    if (next.kind === "provider-info") {
+      setFormName("");
+    } else if (next.kind === "category-add") {
       setFormName("");
       setFormCategoryIds([]);
     } else if (next.kind === "category-edit") {
@@ -590,6 +673,7 @@ function App() {
     else if (action === "website-add") openModal({ kind: "website-add", categoryId: target.kind === "category" ? target.id : undefined });
     else if (action === "local-add") openModal({ kind: "local-add", categoryId: target.kind === "category" ? target.id : undefined });
     else if (action === "category-edit" && target.kind === "category") openModal({ kind: "category-edit", id: target.id });
+    else if (action === "provider-info" && target.kind === "provider") openModal({ kind: "provider-info", id: target.id });
     else if (action === "provider-edit" && target.kind === "provider") openModal({ kind: "provider-edit", id: target.id });
     else if (action === "favorite" && target.kind === "provider") {
       const provider = catalog.providers.find((item) => item.id === target.id);
@@ -1360,11 +1444,13 @@ function App() {
                               <span>{provider.name}</span>
                               <small>{provider.type === "website" ? "Website" : "Local API"}</small>
                             </label>
-                            {(provider.description || provider.limits || provider.apiBaseUrl || (provider.type === "website" && provider.modelDetails?.length)) && (
+                            {(provider.description || provider.pricing || provider.limits || provider.registration || provider.apiBaseUrl || (provider.type === "website" && provider.modelDetails?.length)) && (
                               <details className="catalog-provider-info">
-                                <summary>Описание и лимиты</summary>
+                                <summary>Описание, стоимость и лимиты</summary>
                                 {provider.description && <p>{provider.description}</p>}
+                                {provider.pricing && <p><strong>Стоимость:</strong> {provider.pricing}</p>}
                                 {provider.limits && <p><strong>Лимиты:</strong> {provider.limits}</p>}
+                                {provider.registration && <p><strong>Регистрация:</strong> {provider.registration}</p>}
                                 {provider.apiBaseUrl && <p><strong>API endpoint:</strong> <code>{provider.apiBaseUrl}</code></p>}
                                 {provider.type === "website" && provider.modelDetails && provider.modelDetails.length > 0 && (
                                   <div className="catalog-model-details">
@@ -1588,7 +1674,7 @@ function App() {
             <div>
               <div className="eyebrow">AI WORKSPACE</div>
               <h1>{activeCategoryName}</h1>
-              <p className="welcome-copy">Cloud websites and local AI endpoints in one catalog.</p>
+              <p className="welcome-copy">Каталог AI-сервисов: облачные сайты и локальные API в одном месте. Описание, стоимость, лимиты и регистрация — в каждой карточке.</p>
             </div>
             <div className="page-count">{visibleProviders.length} CONNECTIONS</div>
           </div>
@@ -1633,22 +1719,57 @@ function App() {
                   <button className="primary-button" type="button" onClick={() => openModal({ kind: "local-add" })}>Add Local AI</button>
                 </div>
               </div>
-            ) : visibleProviders.map((provider) => (
+            ) : visibleProviders.map((provider) => {
+              const facts = provider.type === "website"
+                ? PROVIDER_INFO_FIELDS
+                    .map((field) => ({ key: field.key, icon: field.icon, label: field.label, value: field.get(provider) }))
+                    .filter((field): field is { key: ProviderInfoFieldKey; icon: "card" | "gauge" | "user"; label: string; value: string } => Boolean(field.value))
+                : [];
+              return (
               <article key={provider.id}
-                className={selectedProviderId === provider.id ? "connection-card connection-card-selected" : "connection-card"}
+                className={[
+                  "connection-card",
+                  provider.type === "website" ? "connection-card-website" : "connection-card-local",
+                  selectedProviderId === provider.id ? "connection-card-selected" : ""
+                ].filter(Boolean).join(" ")}
+                style={{ "--brand-accent": providerAccentColor(provider.id) } as CSSProperties}
                 onContextMenu={(event) => showContextMenu(event, { kind: "provider", id: provider.id })}>
+                <div className="connection-card-glow" aria-hidden="true" />
                 <button className="connection-open" type="button"
                   onClick={() => provider.type === "website" ? void openWebsite(provider) : void openLocalChat(provider)}
-                  title={provider.type === "website" ? "Open website in a workspace tab" : "Open Local AI chat in a workspace tab"}>
+                  title={provider.type === "website" ? "Открыть сайт во вкладке" : "Открыть локальный чат AI"}>
                   {provider.type === "website"
-                    ? <ProviderBrandIcon providerId={provider.id} name={provider.name} size="large" />
-                    : <span className="provider-icon local-icon"><Icon name="local" size={15} /></span>}
+                    ? <ProviderBrandIcon providerId={provider.id} name={provider.name} size="hero" />
+                    : <span className="provider-icon local-icon"><Icon name="local" size={18} /></span>}
                   <span className="connection-copy">
                     <span className="provider-name">{provider.name}</span>
-                    <span className="provider-subtitle">{provider.type === "website" ? provider.url : provider.apiType + " · " + provider.host + ":" + provider.port}</span>
+                    <span className="provider-subtitle">{provider.type === "website" ? providerHostLabel(provider.url) : provider.apiType + " · " + provider.host + ":" + provider.port}</span>
+                    {provider.type === "website" && provider.accessTier && (
+                      <span className="connection-badges">
+                        <span className={"tier-badge tier-badge-" + provider.accessTier}>{accessTierLabel(provider.accessTier)}</span>
+                        {provider.regionTag && <span className="region-badge">{provider.regionTag}</span>}
+                      </span>
+                    )}
                   </span>
                   <span className={provider.type === "website" ? "type-pill cloud-pill" : "type-pill local-pill"}>{provider.type === "website" ? "CLOUD" : "LOCAL"}</span>
                 </button>
+                {provider.type === "website" && (provider.description || facts.length > 0) && (
+                  <div className="connection-body">
+                    {provider.description && (
+                      <p className={"connection-description" + (facts.length === 0 ? " connection-description-solo" : "")} title={provider.description}>{provider.description}</p>
+                    )}
+                    {facts.length > 0 && (
+                      <dl className="connection-facts">
+                        {facts.map((fact) => (
+                          <div className={"connection-fact connection-fact-" + fact.key} key={fact.key}>
+                            <dt><span className="connection-fact-icon"><Icon name={fact.icon} size={13} /></span>{fact.label}</dt>
+                            <dd title={fact.value}>{fact.value}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                    )}
+                  </div>
+                )}
                 <div className="connection-card-footer">
                   <div className="connection-hint-stack">
                     {provider.type === "website" ? (() => {
@@ -1672,7 +1793,8 @@ function App() {
                   </div>
                 </div>
               </article>
-            ))}
+              );
+            })}
           </div>
             </>
           )}
@@ -1697,6 +1819,7 @@ function App() {
               <button className="danger-menu-item" type="button" onClick={() => invokeMenuAction("category-delete")}>Delete</button>
             </>}
             {menu.target.kind === "provider" && <>
+              {contextProvider?.type === "website" && <button type="button" onClick={() => invokeMenuAction("provider-info")}>О сервисе</button>}
               <button type="button" onClick={() => invokeMenuAction("provider-edit")}>Change</button>
               <button type="button" onClick={() => invokeMenuAction("favorite")}>{contextProvider?.favorite ? "Remove from Favorites" : "Add to Favorites"}</button>
               <div className="context-divider" />
@@ -1713,7 +1836,55 @@ function App() {
         </div>
       )}
 
-      {modal && (
+      {modal?.kind === "provider-info" && !infoProvider && (
+        <div className="modal-backdrop" onClick={() => setModal(null)}>
+          <div className="modal-card" role="dialog" aria-modal="true" onClick={(event) => event.stopPropagation()}>
+            <div className="modal-heading">
+              <div><div className="eyebrow">СПРАВКА О СЕРВИСЕ</div><h2>Сервис не найден</h2></div>
+              <button className="icon-button close-button" type="button" onClick={() => setModal(null)} aria-label="Закрыть"><Icon name="close" /></button>
+            </div>
+            <p className="welcome-copy">Эта запись каталога была удалена или скрыта. Закройте окно и выберите другой сервис.</p>
+            <div className="modal-actions">
+              <button className="secondary-button" type="button" onClick={() => setModal(null)}>Закрыть</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {modal?.kind === "provider-info" && infoProvider && (
+        <div className="modal-backdrop" onClick={() => setModal(null)}>
+          <div className="modal-card provider-info-modal" role="dialog" aria-modal="true" aria-label={"О сервисе " + infoProvider.name} onClick={(event) => event.stopPropagation()}>
+            <div className="modal-heading">
+              <div>
+                <div className="eyebrow">СПРАВКА О СЕРВИСЕ</div>
+                <h2>{infoProvider.name}</h2>
+              </div>
+              <button className="icon-button close-button" type="button" onClick={() => setModal(null)} aria-label="Закрыть"><Icon name="close" /></button>
+            </div>
+            <ProviderInfoCard provider={infoProvider} />
+            <div className="provider-info-links">
+              {infoProvider.type === "website" && (
+                <span><strong>Сайт:</strong> <code>{infoProvider.url}</code></span>
+              )}
+              {infoProvider.apiBaseUrl && (
+                <span><strong>API:</strong> <code>{infoProvider.apiBaseUrl}</code></span>
+              )}
+              {infoProvider.type === "website" && infoProvider.lastVerified && (
+                <span><strong>Данные источника:</strong> обновлены {new Date(infoProvider.lastVerified).toLocaleDateString()}</span>
+              )}
+            </div>
+            <div className="modal-actions">
+              <button className="secondary-button" type="button" onClick={() => setModal(null)}>Закрыть</button>
+              {infoProvider.type === "website" && (
+                <button className="primary-button" type="button"
+                  onClick={() => { const provider = infoProvider; setModal(null); void openWebsite(provider); }}>Открыть сайт</button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {modal && modal.kind !== "provider-info" && (
         <div className="modal-backdrop" onClick={() => !busy && setModal(null)}>
           <form className="modal-card" onSubmit={submitModal} onClick={(event) => event.stopPropagation()}>
             <div className="modal-heading">

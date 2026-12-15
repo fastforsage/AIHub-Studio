@@ -73,7 +73,7 @@ describe("CatalogStore", () => {
 
     const store = new CatalogStore(filePath);
     const upgraded = await store.initialize();
-    expect(upgraded.catalogSeedVersion).toBe(6);
+    expect(upgraded.catalogSeedVersion).toBe(7);
     expect(upgraded.providers).toHaveLength(49);
     expect(upgraded.providers.filter((provider) => provider.enabled)).toHaveLength(14);
     expect(upgraded.categories.some((category) => category.id === "api-providers")).toBe(true);
@@ -105,7 +105,7 @@ describe("CatalogStore", () => {
 
     const store = new CatalogStore(filePath);
     const upgraded = await store.initialize();
-    expect(upgraded.catalogSeedVersion).toBe(6);
+    expect(upgraded.catalogSeedVersion).toBe(7);
     expect(upgraded.categories.some((category) => category.id === "cn-services")).toBe(true);
     expect(upgraded.providers.find((provider) => provider.id === "doubao")?.categoryIds).toEqual(["cn-services"]);
     expect(upgraded.providers.find((provider) => provider.id === "tencent-yuanbao")?.categoryIds).toEqual(["cn-services"]);
@@ -163,7 +163,7 @@ describe("CatalogStore", () => {
 
     const store = new CatalogStore(filePath);
     const upgraded = await store.initialize();
-    expect(upgraded.catalogSeedVersion).toBe(6);
+    expect(upgraded.catalogSeedVersion).toBe(7);
     expect(upgraded.providers.some((provider) => provider.id === "zai-chat")).toBe(false);
     expect(upgraded.providers).toHaveLength(48);
     expect(upgraded.categories.some((category) => category.id === "cn-services")).toBe(true);
@@ -186,7 +186,7 @@ describe("CatalogStore", () => {
 
     const store = new CatalogStore(filePath);
     const migrated = await store.initialize();
-    expect(migrated.catalogSeedVersion).toBe(6);
+    expect(migrated.catalogSeedVersion).toBe(7);
     expect(migrated.categories.map((category) => category.id)).toEqual(defaults.categories.map((category) => category.id));
     expect(migrated.providers.find((provider) => provider.id === "chatgpt")?.enabled).toBe(true);
   });
@@ -209,7 +209,7 @@ describe("CatalogStore", () => {
 
     const store = new CatalogStore(filePath);
     const migrated = await store.initialize();
-    expect(migrated.catalogSeedVersion).toBe(6);
+    expect(migrated.catalogSeedVersion).toBe(7);
     expect(migrated.providers).toHaveLength(49);
     expect(migrated.categories.some((category) => category.id === "chatbot")).toBe(true);
     expect(migrated.categories.some((category) => category.id === "dev")).toBe(false);
@@ -333,7 +333,7 @@ describe("CatalogStore", () => {
     }));
     const reloaded = new CatalogStore(filePath);
     const afterUserDeletion = await reloaded.initialize();
-    expect(afterUserDeletion.catalogSeedVersion).toBe(6);
+    expect(afterUserDeletion.catalogSeedVersion).toBe(7);
     expect(afterUserDeletion.providers.some((provider) => provider.id === "alice-ai")).toBe(false);
     expect(afterUserDeletion.providers).toHaveLength(59);
   });
@@ -370,6 +370,36 @@ describe("CatalogStore", () => {
     const store = new CatalogStore(filePath);
     await expect(store.initialize()).rejects.toThrow("Unable to load catalog");
     expect(await readFile(filePath, "utf8")).toBe("{broken json");
+  });
+
+  it("refreshes built-in service facts when upgrading a seed 6 catalog", async () => {
+    const filePath = await createTemporaryCatalogPath();
+    const { mkdir, writeFile } = await import("node:fs/promises");
+    const { dirname } = await import("node:path");
+    const { createDefaultCatalog } = await import("../src/catalog/catalogModel");
+    const current = createDefaultCatalog();
+    const previous = {
+      ...current,
+      catalogSeedVersion: 6,
+      providers: current.providers.map((provider) => {
+        const { pricing: _pricing, registration: _registration, accessTier: _accessTier, ...legacy } = provider;
+        return provider.id === "claude"
+          ? { ...legacy, enabled: false, favorite: true, name: "My Claude" }
+          : legacy;
+      })
+    };
+    await mkdir(dirname(filePath), { recursive: true });
+    await writeFile(filePath, JSON.stringify(previous), "utf8");
+
+    const store = new CatalogStore(filePath);
+    const upgraded = await store.initialize();
+    expect(upgraded.catalogSeedVersion).toBe(7);
+    expect(upgraded.providers).toHaveLength(49);
+    const claude = upgraded.providers.find((provider) => provider.id === "claude");
+    expect(claude).toMatchObject({ name: "My Claude", enabled: false, favorite: true, accessTier: "freemium" });
+    expect(claude?.pricing).toContain("Pro $20");
+    expect(claude?.registration).toBeTruthy();
+    expect(upgraded.providers.find((provider) => provider.id === "chatgpt")?.accessTier).toBe("freemium");
   });
 
   it("persists website provider fields", async () => {
