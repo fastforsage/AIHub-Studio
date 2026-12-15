@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer } from "electron";
+import packageMetadata from "../../package.json";
 import type { BrowserApi } from "../shared/browserApi";
 import type { CatalogApi } from "../shared/catalogApi";
 import type { LocalAiApi } from "../shared/localAiApi";
@@ -75,7 +76,7 @@ const windowControls: WindowApi = {
 
 contextBridge.exposeInMainWorld("aihub", Object.freeze({
   platform: process.platform,
-  version: "0.1.12",
+  version: packageMetadata.version,
   catalog: Object.freeze(catalog),
   browser: Object.freeze(browser),
   localAi: Object.freeze(localAi),
