@@ -1,48 +1,58 @@
-# AIHub Studio Alpha 0.1.12
+# AIHub Studio 0.1.13 (Alpha) — что нового
 
-**Release channel:** Alpha  
-**Target:** Windows 10/11 x64 (Linux bundle also built in CI)  
-**Installer:** `AIHubStudio-Setup-<version>-win-x64.exe` (NSIS, electron-builder)
+**Что это такое и зачем оно нужно.** AIHub Studio — это одна программа вместо десяти вкладок браузера. Внутри неё в одном окне с вкладками собраны все AI-сервисы: ChatGPT, Claude, Gemini, DeepSeek, Алиса, GigaChat, Qwen, Kimi и ещё десятки других. Открыли программу — все AI под рукой, не нужно каждый раз искать сайт и заново входить. Если на компьютере запущены свои модели (например, через Ollama) — их тоже можно подключить и общаться прямо в программе.
 
-## Highlights
+## Что нового в этой версии
 
-- All Linux-line features are now part of the shared root application:
-  - 49 built-in providers (catalog seed v6) with `search` and `Chinese services` categories, descriptions, limits, region tags, API base URLs and per-model details. Lesser-known Chinese services (ModelScope, Doubao, Tencent Yuanbao, Z.AI/GLM, Kling, Hailuo, PixVerse, Vidu, CapCut, Zhipu API, SiliconFlow) are grouped in the dedicated `Chinese services` category and no longer clutter `chatbot`; well-known DeepSeek, Kimi and Qwen stay in `chatbot`.
-  - Automatic GitHub catalog synchronization (`zebbern/no-cost-ai`, `mnfst/awesome-free-llm-apis`) once a day at startup, plus a manual "Refresh catalog" button in Settings. Sync now classifies entries by heading and content (chat, images, video, music, voice, APIs, IDEs) instead of dumping everything into `chatbot`, and marks Chinese services with `cn-services`.
-  - Frameless window with a custom title bar (minimize / maximize / close), resizable and collapsible sidebar, tabbed Settings workspace.
-  - Tab context menu (close others / close all / reload) and browser loading skeleton.
-  - Cross-domain redirects are flagged as "Protected / sign-in" in availability checks.
-  - Optional TLS ECH opt-out via `AIHUB_DISABLE_TLS_ECH=1`.
-- Catalog store migrations: seed version 6 (regroups Chinese services into the dedicated category without re-adding providers the user deleted), restoration of missing built-in categories from partial catalogs, removal of the legacy `ru-cn-direct` pseudo-category.
-- Windows installer moved fully to electron-builder NSIS; the WiX/MSI toolchain and PyInstaller build are no longer used.
-- `package-lock.json` is committed; CI installs with `npm ci`.
-- Dependency audit: `tar` is pinned to 8.1.8 via npm `overrides`, so `npm audit --audit-level=high` passes (remaining advisories are moderate, inside electron-builder build-time tooling).
-- Linux CI workflow rewritten for the npm-based root project (tests, typecheck, build, Chromium smoke test, Linux bundle).
+- **Каталог разложен по полочкам.** Раньше почти все сервисы лежали в одной куче «chatbot». Теперь малоизвестные китайские сервисы (Doubao, Tencent Yuanbao, Z.AI / GLM, Kling, Hailuo, PixVerse, Vidu, CapCut, ModelScope, Zhipu, SiliconFlow) вынесены в отдельную категорию **Chinese services**. Знакомые всем DeepSeek, Kimi и Qwen остались в чатах.
+- **Умное обновление каталога.** Раз в сутки (и по кнопке «Обновить каталог» в настройках) программа подтягивает новые бесплатные сервисы из публичных списков GitHub и раскладывает их по правильным категориям: чаты, картинки, видео, музыка, голос, API — а не сваливает всё в «chatbot».
+- **Китайские сервисы с русским описанием** — что это за сервис и какие у него лимиты.
+- **Исправления.** Настройки категорий, которые вы меняли сами, больше не теряются при обновлении. Удалённые вами сервисы не возвращаются сами. Поправлен разбор некоторых ссылок.
 
-## Downloads
+## Что умеет программа (коротко)
 
-- **Windows 10/11 x64 installer (NSIS):** `AIHubStudio-Setup-0.1.12-win-x64.exe`
-- **Linux x64 bundle:** `AIHubStudio-0.1.12-linux-x64.tar.gz`
+- Все AI-сервисы в одном окне с вкладками, общий вход и сохранённые сессии.
+- Каталог из 49 сервисов по категориям: чаты, картинки, видео, музыка, голос, поиск, API, локальные модели и Chinese services.
+- Добавить свой сайт, переименовать или удалить категорию, добавить в избранное — правым кликом мыши.
+- Проверка доступности: кнопка «Проверить сервисы» показывает, что открывается, а что просит вход или ограничено по региону.
+- Локальные модели через OpenAI-совместимый адрес (по умолчанию `localhost:11434`).
+- Прокси (HTTP/HTTPS/SOCKS4/SOCKS5) один на всю программу.
 
-Both assets are built and attached by the **Release** GitHub Actions workflow on the `v0.1.12` tag.
+## Как установить (Windows 10/11 x64)
 
-## Validation
+1. Скачайте файл `AIHubStudio-Setup-0.1.13-win-x64.exe` из раздела ниже.
+2. Запустите его и следуйте подсказкам установщика (можно выбрать папку).
+3. Запустите **AIHub Studio** из меню «Пуск».
 
-- 162 unit tests across 17 test files pass (`npm test`).
-- `npm run typecheck` and `npm run build` pass.
-- `npm audit --audit-level=high` passes.
-- Windows installer and Linux bundle are built by GitHub Actions workflows **Build Windows x64** and **Linux CI** (which also run the Chromium WebContentsView smoke test).
+Для Linux: скачайте `AIHubStudio-0.1.13-linux-x64.tar.gz`, распакуйте и запустите `linux-unpacked/aihub-studio`.
 
-## Known limitations
+## Как начать пользоваться
 
-Conversation capture/archive, SQLite chat history, attachment extraction/export, Dockhand integration, remote GPU telemetry, the Bergamot translation prototype and the "RU & CN Direct" package are not included in this alpha. The standalone Linux project in `linux/` is maintained in sync with the shared root application (same `src/` and `tests/`).
+1. Слева раскройте нужную категорию (например, «chatbot»).
+2. Нажмите на сервис — он откроется во вкладке.
+3. Войдите на сайт как обычно — это официальный сайт сервиса, аккаунт у вас свой.
+4. Не нашли нужный сервис — правый клик по списку → **Add Website** и вставьте ссылку.
 
-## License
+## Загрузки
 
-The project is distributed under the MIT License. See [LICENSE](LICENSE).
+- **Windows 10/11 x64, установщик:** `AIHubStudio-Setup-0.1.13-win-x64.exe`
+- **Linux x64, архив:** `AIHubStudio-0.1.13-linux-x64.tar.gz`
 
-## Disclaimer
+Оба файла собираются автоматически workflow **Release** по тегу `v0.1.13`.
 
-Use of third-party AI provider websites and APIs is at the user's own risk. The user is responsible for complying with provider terms and applicable laws, and for having a lawful basis and required permissions for any collection or processing of data. See [Russian documentation](docs/README.ru.md) and [English documentation](docs/README.en.md) for the full notice.
+## Проверено
 
-This is an early test release. It is supplied “AS IS”, subject to the limits and non-excludable rights under applicable law.
+- 162 автотеста, проверка типов и сборка проходят.
+- Установщик Windows и Linux-бандл собираются в GitHub Actions; сборка включает smoke-тест Chromium.
+
+## Ограничения этой alpha-версии
+
+Это ранняя тестовая версия: возможны ошибки и несовместимость с отдельными сайтами. Пока нет: автоматического сохранения истории переписки (архива чатов), извлечения и экспорта вложений, интеграции с Dockhand, удалённого мониторинга GPU. Не храните единственную копию важных данных в тестовом профиле программы.
+
+## Отказ от ответственности
+
+AIHub Studio — независимое стороннее приложение; оно не является официальным продуктом, представителем или партнёром перечисленных AI-провайдеров. Названия и товарные знаки принадлежат их правообладателям.
+
+Пользователь самостоятельно отвечает за соблюдение условий использования сервисов и применимого законодательства, а также за безопасность своих учётных записей, cookies и токенов. Программа предоставляется «КАК ЕСТЬ», без гарантий бесперебойной работы или совместимости с конкретным провайдером. Полный текст — в [docs/README.ru.md](docs/README.ru.md).
+
+Проект распространяется под лицензией [MIT](LICENSE).

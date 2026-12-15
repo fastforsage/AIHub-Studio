@@ -1,66 +1,105 @@
-# AIHub Studio
+# AIHub Studio — Windows 10/11 x64 (Alpha 0.1.13)
 
-Cross-platform desktop workspace for cloud AI websites and local OpenAI-compatible models. The shared application is Electron + bundled Chromium + React + TypeScript.
+**Простыми словами:** AIHub Studio — это одна программа, в которой собраны все AI-чаты (ChatGPT, Claude, Gemini, DeepSeek, Алиса, GigaChat и ещё десятки других) в одном окне с вкладками. Не нужно держать открытыми десять вкладок в браузере и каждый раз искать нужный сайт: открыл программу — все AI под рукой.
 
-> **Alpha 0.1.12:** This is an early test release. Expect bugs and provider-specific incompatibilities. See the [Russian documentation](docs/README.ru.md), [English documentation](docs/README.en.md), and [Alpha release notes](ALPHA-RELEASE-NOTES.md).
+## Зачем это нужно
 
-## Download
+- **Все AI в одном окне.** Каждый сервис открывается в своей вкладке внутри программы, как в браузере, только без лишних вкладок и адресной строки.
+- **Быстрый доступ к нужному сервису.** Слева — каталог из 49 сервисов, разбитый по категориям: чаты, генерация картинок, видео, музыки, поиск, API и отдельная категория «Chinese services» для малоизвестных китайских сервисов (Doubao, Kling и т.п.). Нужный сервис находится за пару кликов.
+- **Не нужно заново входить на каждый сайт.** Программа запоминает входы и cookies: залогинились один раз — и сервис открывается уже авторизованным.
+- **Локальные модели тоже здесь.** Если у вас на компьютере запущен Ollama или другой OpenAI-совместимый сервер — его можно подключить и общаться с моделью прямо в программе, без браузера.
+- **Видно, что работает, а что нет.** Кнопка «Проверить сервисы» проверяет доступность сайтов и показывает, где требуется вход/защита или действует региональное ограничение.
+- **Работает через прокси.** Один прокси на всю программу (HTTP/HTTPS/SOCKS4/SOCKS5) — удобно, если сайты недоступны напрямую.
 
-**[Download AIHub Studio 0.1.12 (Alpha) — Windows 10/11 x64](https://github.com/fastforsage/AIHub-Studio/releases/tag/v0.1.12)** · [Linux x64 bundle](https://github.com/fastforsage/AIHub-Studio/releases/tag/v0.1.12)
+> Это ранняя тестовая версия (alpha). Возможны ошибки и несовместимость с отдельными сайтами.
 
-The GitHub Release provides:
+## Скачать и установить (Windows)
 
-- Windows 10/11 x64 installer (NSIS): `AIHubStudio-Setup-0.1.12-win-x64.exe`
-- Linux x64 bundle: `AIHubStudio-0.1.12-linux-x64.tar.gz`
+**[Скачать AIHub Studio 0.1.13 (Alpha) — Windows 10/11 x64](https://github.com/fastforsage/AIHub-Studio/releases/tag/v0.1.13)**
 
-Previous releases: [AIHub Studio 0.1.10-alpha.1](https://github.com/fastforsage/AIHub-Studio/releases/tag/AIHubStudio-Setup-x64).
+1. Скачайте установщик `AIHubStudio-Setup-0.1.13-win-x64.exe` со страницы релиза.
+2. Запустите его и следуйте подсказкам (можно выбрать папку установки).
+3. Запустите **AIHub Studio** из меню «Пуск».
 
-## Documentation
+Для Linux на странице релиза лежит архив `AIHubStudio-0.1.13-linux-x64.tar.gz`: распакуйте его и запустите `linux-unpacked/aihub-studio`.
+
+Предыдущие релизы: [AIHub Studio 0.1.10-alpha.1](https://github.com/fastforsage/AIHub-Studio/releases/tag/AIHubStudio-Setup-x64).
+
+## Как пользоваться (первый запуск)
+
+1. Слева в списке **CATEGORIES** раскройте нужную категорию (например, «chatbot»).
+2. Нажмите на сервис — он откроется во вкладке внутри программы.
+3. Войдите на сайт как обычно — программа просто открывает официальный сайт сервиса, аккаунт у вас свой.
+4. Хотите свою модель — нажмите **Add Local AI**, укажите адрес (по умолчанию `localhost:11434`) и выберите модель из списка.
+5. Нужен прокси — **Настройки → Сеть и подключения**.
+
+Совет: правый клик по категории или сервису открывает меню **Add / Change / Del** — можно добавить свой сайт, переименовать или удалить категорию, добавить сервис в избранное (звёздочка).
+
+## Что нового в 0.1.13
+
+- **Каталог разложен по полочкам.** Малоизвестные китайские сервисы (Doubao, Tencent Yuanbao, Z.AI / GLM, Kling, Hailuo, PixVerse, Vidu, CapCut, ModelScope, Zhipu, SiliconFlow) больше не свалены в «chatbot» — они в отдельной категории **Chinese services**. Популярные DeepSeek, Kimi и Qwen остались в чатах.
+- **Автообновление каталога стало умнее.** Раз в сутки программа подтягивает новые бесплатные сервисы из публичных GitHub-списков и раскладывает их по правильным категориям (чаты, картинки, видео, музыка, голос, API), а не валит всё в «chatbot».
+- Улучшен разбор ссылок, добавлены русские описания у китайских сервисов.
+- Исправлены сохранение пользовательских настроек категорий при обновлении и миграция каталога (удалённые вами сервисы больше не возвращаются).
+- 162 автотеста, проверка типов и сборка проходят; установщик Windows и Linux-бандл собираются автоматически.
+
+Подробности — в [ALPHA-RELEASE-NOTES.md](ALPHA-RELEASE-NOTES.md).
+
+## Настройки и данные
+
+Во вкладке **Настройки**:
+- **Основные** — проверка доступности AI-сервисов;
+- **Каталог AI** — обновление каталога и выбор, какие сервисы показывать в списке слева;
+- **Сеть и подключения** — прокси и отключение TLS ECH;
+- **Внешний вид**, **Диагностика** (логи), **О программе** (версия и платформа).
+
+Где хранятся данные Windows:
+- настройки и каталог: `%APPDATA%\AIHubStudio`;
+- данные браузера и сессии: `%LOCALAPPDATA%\AIHubStudio\Data`;
+- журналы: `%LOCALAPPDATA%\AIHubStudio\Logs`.
+
+Не удаляйте эти папки без резервной копии — пропадут входы и настройки.
+
+## Документация
 
 - [Документация на русском](docs/README.ru.md)
 - [Documentation in English](docs/README.en.md)
-- [Alpha release notes](ALPHA-RELEASE-NOTES.md)
+- [Release notes / что нового](ALPHA-RELEASE-NOTES.md)
 
-## UI and functionality
+## Разработка
 
-- Persistent left AI catalog with collapsible categories, search and Favorites (49 built-in providers at seed version 6, including a dedicated Chinese services category).
-- GitHub catalog auto-sync (daily) from `zebbern/no-cost-ai` and `mnfst/awesome-free-llm-apis`, plus a manual "Refresh catalog" button in Settings.
-- Per-provider metadata: description, limits, region, API base URL and model details.
-- Add / Change / Del actions for categories and providers directly in the sidebar.
-- Cloud AI websites open as tabs in one shared workspace, with persistent Chromium profile and cookies.
-- Local AI connections use OpenAI-compatible `/v1/models` discovery and `/v1/chat/completions`.
-- Configurable HTTP, HTTPS, SOCKS4 and SOCKS5 proxy.
-- Frameless window with a custom title bar, resizable/collapsible sidebar and tabbed Settings workspace.
-- Diagnostics and log viewer; TLS ECH opt-out via `AIHUB_DISABLE_TLS_ECH=1`.
-- Secure renderer isolation and validated IPC bridge.
+Проект кроссплатформенный, две сборки синхронизируются по функциональности:
+- **Общее корневое приложение** (`src/`, `tests/`, `package.json`) — код для Windows-установщика и Linux-бандла (пути в Linux — XDG).
+- **Самостоятельный Linux-проект** (`linux/`) — Linux/Arch-редакция со своим `package.json` (`aihub-studio-linux`), своим `package-lock.json` и упаковкой Arch/CachyOS (`linux/packaging/arch/PKGBUILD`). Его `src/` и `tests/` повторяют корневые и проверяются отдельным job в **Linux CI**.
 
-## Windows 10/11 x64
+При добавлении функции обновляйте и `src/`, и `linux/src/` (и тесты), чтобы обе сборки оставались одинаковыми.
 
-The Windows build uses the same UI and Electron/Chromium runtime as Linux. App configuration is stored under `%APPDATA%\AIHubStudio`; browser data under `%LOCALAPPDATA%\AIHubStudio\Data`; logs under `%LOCALAPPDATA%\AIHubStudio\Logs`.
+Нужен Node.js 24.x:
+```bash
+npm install
+npm test
+npm run typecheck
+npm run build
+npm run package:win   # установщик release/AIHubStudio-Setup-<version>-win-x64.exe
+npm run package:linux # Linux-бандл release/linux-unpacked
+```
 
-GitHub Actions workflow **Build Windows x64** mirrors the Linux CI (**Linux CI**): it runs unit tests, TypeScript checks, the Electron build and the Chromium smoke test, then packages a Windows x64 installer with electron-builder (NSIS). The Linux CI workflow also builds the shared Linux bundle and runs tests, typecheck and build for the standalone `linux/` project.
+## Релизы
 
-## Releases
+Релиз публикуется тегом `v*` (например `v0.1.13`):
+```bash
+git tag v0.1.13
+git push origin v0.1.13
+```
+Тег запускает workflow **Release**: создаёт (или обновляет) GitHub pre-release с текстом из `ALPHA-RELEASE-NOTES.md`, параллельно собирает Windows NSIS-установщик и Linux-бандл, проверяет их и прикрепляет к релизу:
+- `AIHubStudio-Setup-0.1.13-win-x64.exe` — установщик Windows 10/11 x64;
+- `AIHubStudio-0.1.13-linux-x64.tar.gz` — распакованный Linux-бандл.
 
-Pushing a `v*` tag (for example `v0.1.12`) runs the **Release** workflow: it creates (or updates) the GitHub pre-release from `ALPHA-RELEASE-NOTES.md`, builds the Windows NSIS installer and the Linux x64 bundle in parallel, verifies them, and uploads both as release assets. The tag can also be dispatched manually via **Actions → Release → Run workflow**.
+Можно и вручную: **Actions → Release → Run workflow** (тег по умолчанию — `v<версия из package.json>`).
 
-## Linux
+## Безопасность
 
-AIHub Studio is a cross-platform project; both application lines are maintained and kept in sync:
-
-- **Shared root application (`src/`, `tests/`)** — the cross-platform codebase used for the Windows installer and for the Linux bundle (`npm run package:linux`, CI artifact `AIHub-Studio-Linux-x64-...`). Linux paths follow XDG directories.
-- **Standalone Linux project (`linux/`)** — the Linux/Arch edition with its own `package.json` (`aihub-studio-linux`), lockfile and Arch/CachyOS packaging (`linux/packaging/arch/PKGBUILD`). Its `src/` and `tests/` mirror the root application and are verified by the **Linux CI** workflow in a separate job.
-
-When adding a feature, update both `src/` and `linux/src/` (and the matching tests) so the two builds keep the same functionality.
-
-## Scope notes
-
-The current alpha does not include automatic conversation capture/archive, SQLite chat history, attachment extraction/export, Dockhand integration or remote GPU telemetry.
-## License
-
-This project is distributed under the [MIT License](LICENSE). Third-party dependencies and provider trademarks remain subject to their respective licenses and terms.
-
----
+GPU Agent (каталог `agent/`) должен быть доступен только по доверенной локальной сети или VPN. Не публикуйте его и Docker API напрямую в интернет. Токены и пароли не коммитьте — используйте локальный файл настроек.
 
 ## Отказ от ответственности / Disclaimer
 
@@ -68,10 +107,10 @@ This project is distributed under the [MIT License](LICENSE). Third-party depend
 
 Пользователь самостоятельно отвечает за законность доступа к сайтам и API сторонних AI-провайдеров, а также за сбор, просмотр, копирование, хранение, экспорт, передачу и дальнейшую обработку любых полученных данных. Пользователь обязан соблюдать условия использования каждого провайдера и применимое законодательство, получить необходимые разрешения, согласия и иные правовые основания, а также не обходить технические ограничения, лимиты запросов и средства защиты. Пользователь несёт ответственность за безопасность своих учётных записей, cookies, токенов, локального профиля браузера и резервных копий.
 
-Разработчики не контролируют сторонние сервисы, их доступность, ответы, политики, изменения интерфейсов, блокировки учётных записей или решения об ограничении доступа. Программа предоставляется «КАК ЕСТЬ» и «ПО МЕРЕ ДОСТУПНОСТИ», без гарантий бесперебойной работы или совместимости с конкретным провайдером. В максимально допустимой законом степени разработчики не отвечают за действия пользователя при работе со сторонними сервисами, нарушения пользователем правил провайдеров и неправомерный сбор или обработку данных пользователем. Ничто здесь не исключает ответственность или права, которые не могут быть ограничены законом. Этот текст не является юридической консультацией.
+Разработчики не контролируют сторонние сервисы, их доступность, ответы, политики, изменения интерфейсов, блокировки учётных записей или решения об ограничении доступа. Программа предоставляется «КАК ЕСТЬ» и «ПО МЕРЕ ДОСТУПНОСТИ», без гарантий бесперебойной работы или совместимости с конкретным провайдером. В максимально допустимой законом степени разработчики не отвечают за действия пользователя при работе со сторонними сервисами, нарушения пользователем правил провайдеров и неправомерный сбор или обработку данных пользователем. Ничто здесь не исключает ответственность или права, которые не могут быть ограничены законом. Этот текст не является юридической консультацией. Полный текст — в [docs/README.ru.md](docs/README.ru.md).
 
-**English.** AIHub Studio is an independent third-party application. It is not an official product, representative, or partner of any listed AI provider unless expressly stated. All provider names and trademarks belong to their respective owners.
+**English.** AIHub Studio is an independent third-party application. It is not an official product, representative, or partner of any listed AI provider unless expressly stated. All provider names and trademarks belong to their respective owners. The user is solely responsible for ensuring that access to third-party AI provider websites and APIs, and the collection, viewing, copying, storage, export, disclosure, and further processing of any data obtained from them, are lawful. The software is provided **“AS IS” and “AS AVAILABLE”**, without warranties of uninterrupted operation or compatibility with any particular provider. See [docs/README.en.md](docs/README.en.md) for the full notice.
 
-The user is solely responsible for ensuring that access to third-party AI provider websites and APIs, and the collection, viewing, copying, storage, export, disclosure, and further processing of any data obtained from them, are lawful. The user must comply with each provider's terms and applicable laws, obtain all required permissions, consents, and other lawful bases, and must not circumvent technical restrictions, rate limits, or security controls. The user is responsible for securing their accounts, cookies, tokens, local browser profile, and backups.
+## Лицензия / License
 
-The developers do not control third-party services, their availability, responses, policies, interface changes, account suspensions, or access decisions. The software is provided **“AS IS” and “AS AVAILABLE”**, without warranties of uninterrupted operation or compatibility with any particular provider. To the maximum extent permitted by law, the developers disclaim liability for the user's conduct when using third-party services, the user's violations of provider terms, and unlawful data collection or processing by the user. Nothing in this notice excludes liability or rights that cannot legally be excluded or limited. This notice is not legal advice.
+Проект распространяется под лицензией [MIT](LICENSE). Сторонние зависимости и товарные знаки провайдеров подчиняются их собственным лицензиям и условиям.
