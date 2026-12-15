@@ -78,6 +78,42 @@ pollinations.ai | Image generation | Unlimited
     expect(entries[0].categoryIds).toContain("image-generator");
   });
 
+  it("classifies Chinese services into the dedicated cn-services category", () => {
+    const markdown = `### Chat Interfaces
+| Link | Free Models | Limits |
+| --- | --- | --- |
+| [Doubao CN Chat](https://www.doubao.com/) | Doubao | Daily |
+| [Example Chat](https://example.ai/) | Model | 20/day |
+### Media Generation
+| Link | Free Models | Limits |
+| --- | --- | --- |
+| [Chinese Video](https://video.example.cn/) | Video model | 10/month |
+### Other Tools
+| Link | Free Models | Limits |
+| --- | --- | --- |
+| [Mystery Site](https://mystery.example/) | Unknown | Unknown |
+`;
+    const entries = parseNoCostAiMarkdown(markdown, "2026-11-26T00:00:00.000Z");
+    const byHost = (host: string) => entries.find((entry) => new URL(entry.url).hostname === host);
+    expect(byHost("www.doubao.com")?.categoryIds).toEqual(["chatbot", "cn-services"]);
+    expect(byHost("example.ai")?.categoryIds).toEqual(["chatbot"]);
+    expect(byHost("video.example.cn")?.categoryIds).toEqual(["video-generator", "cn-services"]);
+    expect(byHost("mystery.example")).toBeUndefined();
+
+    const mediaMarkdown = `### Media Generation
+| Link | Free Models | Limits |
+| --- | --- | --- |
+| [Suno Music](https://suno.com/) | Music model | 50 credits/day |
+| [Runway Video](https://runwayml.com/) | Video model | Unlimited |
+| [Image Lab](https://image.example/) | Image model | 10/month |
+`;
+    const mediaEntries = parseNoCostAiMarkdown(mediaMarkdown);
+    const byMediaHost = (host: string) => mediaEntries.find((entry) => new URL(entry.url).hostname === host);
+    expect(byMediaHost("suno.com")?.categoryIds).toEqual(["music-generator"]);
+    expect(byMediaHost("runwayml.com")?.categoryIds).toEqual(["video-generator"]);
+    expect(byMediaHost("image.example")?.categoryIds).toEqual(["image-generator"]);
+  });
+
   it("parses API providers and per-model limits from mnfst data.json", () => {
     const raw = JSON.stringify({
       lastUpdated: "2026-11-15",
@@ -114,6 +150,21 @@ pollinations.ai | Image generation | Unlimited
         limits: "10 RPM"
       }]
     });
+  });
+
+  it("marks Chinese API providers with the cn-services category", () => {
+    const raw = JSON.stringify({
+      providers: [{
+        name: "CN API",
+        country: "CN",
+        url: "https://example.cn/keys",
+        baseUrl: "https://api.example.cn/v1",
+        models: [{ id: "m1", name: "Model 1" }]
+      }]
+    });
+    const entries = parseFreeApiJson(raw);
+    expect(entries[0].categoryIds).toEqual(["api-providers", "cn-services"]);
+    expect(entries[0].regionTag).toBe("CN");
   });
 
   it("rejects unsupported API source schemas and unsafe URLs", () => {

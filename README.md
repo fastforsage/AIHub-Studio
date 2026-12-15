@@ -23,7 +23,7 @@ Previous releases: [AIHub Studio 0.1.10-alpha.1](https://github.com/fastforsage/
 
 ## UI and functionality
 
-- Persistent left AI catalog with collapsible categories, search and Favorites (49 built-in providers at seed version 5).
+- Persistent left AI catalog with collapsible categories, search and Favorites (49 built-in providers at seed version 6, including a dedicated Chinese services category).
 - GitHub catalog auto-sync (daily) from `zebbern/no-cost-ai` and `mnfst/awesome-free-llm-apis`, plus a manual "Refresh catalog" button in Settings.
 - Per-provider metadata: description, limits, region, API base URL and model details.
 - Add / Change / Del actions for categories and providers directly in the sidebar.

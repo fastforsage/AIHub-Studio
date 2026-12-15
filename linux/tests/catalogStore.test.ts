@@ -27,7 +27,8 @@ describe("CatalogStore", () => {
     expect(initial.categories.map((category) => category.name)).toEqual([
       "chatbot", "music generator", "voice generator", "video generator",
       "writing helper", "research assistant", "presentation maker",
-      "image generator", "many in one", "API providers and aggregators", "search", "Local AI"
+      "image generator", "many in one", "API providers and aggregators", "search",
+      "Chinese services", "Local AI"
     ]);
     expect(initial.providers.map((provider) => provider.name)).toContain("ChatGPT");
     expect(initial.providers.map((provider) => provider.name)).toContain("Claude");
@@ -72,12 +73,101 @@ describe("CatalogStore", () => {
 
     const store = new CatalogStore(filePath);
     const upgraded = await store.initialize();
-    expect(upgraded.catalogSeedVersion).toBe(5);
+    expect(upgraded.catalogSeedVersion).toBe(6);
     expect(upgraded.providers).toHaveLength(49);
     expect(upgraded.providers.filter((provider) => provider.enabled)).toHaveLength(14);
     expect(upgraded.categories.some((category) => category.id === "api-providers")).toBe(true);
     expect(upgraded.categories.some((category) => category.id === "ru-cn-direct")).toBe(false);
     expect(upgraded.providers.find((provider) => provider.id === "mistral")?.categoryIds).toContain("api-providers");
+  });
+
+  it("moves lesser-known Chinese services out of chatbot when upgrading seed 5", async () => {
+    const filePath = await createTemporaryCatalogPath();
+    const { mkdir, writeFile } = await import("node:fs/promises");
+    const { dirname } = await import("node:path");
+    const { createDefaultCatalog } = await import("../src/catalog/catalogModel");
+    const current = createDefaultCatalog();
+    const legacyChatbot = new Set(["bothub", "gptunnel", "zai-chat", "doubao", "tencent-yuanbao"]);
+    const previous = {
+      ...current,
+      catalogSeedVersion: 5,
+      categories: current.categories.filter((category) => category.id !== "cn-services"),
+      providers: current.providers.map((provider) => ({
+        ...provider,
+        categoryIds: provider.categoryIds
+          .filter((id) => id !== "cn-services")
+          .concat(legacyChatbot.has(provider.id) ? ["chatbot"] : [])
+          .filter((id, index, all) => all.indexOf(id) === index)
+      }))
+    };
+    await mkdir(dirname(filePath), { recursive: true });
+    await writeFile(filePath, JSON.stringify(previous), "utf8");
+
+    const store = new CatalogStore(filePath);
+    const upgraded = await store.initialize();
+    expect(upgraded.catalogSeedVersion).toBe(6);
+    expect(upgraded.categories.some((category) => category.id === "cn-services")).toBe(true);
+    expect(upgraded.providers.find((provider) => provider.id === "doubao")?.categoryIds).toEqual(["cn-services"]);
+    expect(upgraded.providers.find((provider) => provider.id === "tencent-yuanbao")?.categoryIds).toEqual(["cn-services"]);
+    expect(upgraded.providers.find((provider) => provider.id === "bothub")?.categoryIds).toContain("chatbot");
+    expect(upgraded.providers.find((provider) => provider.id === "kling")?.categoryIds).toEqual(["video-generator", "cn-services"]);
+    expect(upgraded.providers.find((provider) => provider.id === "modelscope")?.categoryIds).toEqual(["api-providers", "cn-services"]);
+    expect(upgraded.providers).toHaveLength(49);
+  });
+
+  it("keeps a customized chatbot assignment during the seed 6 upgrade", async () => {
+    const filePath = await createTemporaryCatalogPath();
+    const { mkdir, writeFile } = await import("node:fs/promises");
+    const { dirname } = await import("node:path");
+    const { createDefaultCatalog } = await import("../src/catalog/catalogModel");
+    const current = createDefaultCatalog();
+    const previous = {
+      ...current,
+      catalogSeedVersion: 5,
+      categories: current.categories.filter((category) => category.id !== "cn-services"),
+      providers: current.providers.map((provider) => ({
+        ...provider,
+        categoryIds: provider.id === "doubao"
+          ? ["chatbot", "my-custom-category"] : provider.categoryIds.filter((id) => id !== "cn-services")
+      }))
+    };
+    previous.categories.push({ id: "my-custom-category", name: "My custom" });
+    await mkdir(dirname(filePath), { recursive: true });
+    await writeFile(filePath, JSON.stringify(previous), "utf8");
+
+    const store = new CatalogStore(filePath);
+    const upgraded = await store.initialize();
+    expect(upgraded.providers.find((provider) => provider.id === "doubao")?.categoryIds)
+      .toEqual(["chatbot", "my-custom-category", "cn-services"]);
+  });
+
+  it("does not restore deleted providers when upgrading a seed 5 catalog to seed 6", async () => {
+    const filePath = await createTemporaryCatalogPath();
+    const { mkdir, writeFile } = await import("node:fs/promises");
+    const { dirname } = await import("node:path");
+    const { createDefaultCatalog } = await import("../src/catalog/catalogModel");
+    const current = createDefaultCatalog();
+    const previous = {
+      ...current,
+      catalogSeedVersion: 5,
+      categories: current.categories.filter((category) => category.id !== "cn-services"),
+      providers: current.providers
+        .filter((provider) => provider.id !== "zai-chat")
+        .map((provider) => ({
+          ...provider,
+          categoryIds: provider.categoryIds.filter((id) => id !== "cn-services")
+        }))
+    };
+    await mkdir(dirname(filePath), { recursive: true });
+    await writeFile(filePath, JSON.stringify(previous), "utf8");
+
+    const store = new CatalogStore(filePath);
+    const upgraded = await store.initialize();
+    expect(upgraded.catalogSeedVersion).toBe(6);
+    expect(upgraded.providers.some((provider) => provider.id === "zai-chat")).toBe(false);
+    expect(upgraded.providers).toHaveLength(48);
+    expect(upgraded.categories.some((category) => category.id === "cn-services")).toBe(true);
+    expect(upgraded.providers.find((provider) => provider.id === "doubao")?.categoryIds).toEqual(["cn-services"]);
   });
 
   it("restores every missing built-in category from a partial saved catalog", async () => {
@@ -96,7 +186,7 @@ describe("CatalogStore", () => {
 
     const store = new CatalogStore(filePath);
     const migrated = await store.initialize();
-    expect(migrated.catalogSeedVersion).toBe(5);
+    expect(migrated.catalogSeedVersion).toBe(6);
     expect(migrated.categories.map((category) => category.id)).toEqual(defaults.categories.map((category) => category.id));
     expect(migrated.providers.find((provider) => provider.id === "chatgpt")?.enabled).toBe(true);
   });
@@ -119,7 +209,7 @@ describe("CatalogStore", () => {
 
     const store = new CatalogStore(filePath);
     const migrated = await store.initialize();
-    expect(migrated.catalogSeedVersion).toBe(5);
+    expect(migrated.catalogSeedVersion).toBe(6);
     expect(migrated.providers).toHaveLength(49);
     expect(migrated.categories.some((category) => category.id === "chatbot")).toBe(true);
     expect(migrated.categories.some((category) => category.id === "dev")).toBe(false);
@@ -243,7 +333,7 @@ describe("CatalogStore", () => {
     }));
     const reloaded = new CatalogStore(filePath);
     const afterUserDeletion = await reloaded.initialize();
-    expect(afterUserDeletion.catalogSeedVersion).toBe(5);
+    expect(afterUserDeletion.catalogSeedVersion).toBe(6);
     expect(afterUserDeletion.providers.some((provider) => provider.id === "alice-ai")).toBe(false);
     expect(afterUserDeletion.providers).toHaveLength(59);
   });

@@ -47,6 +47,8 @@ const EMPTY_CATALOG: CatalogState = {
     { id: "image-generator", name: "image generator" },
     { id: "many-in-one", name: "many in one" },
     { id: "api-providers", name: "API providers and aggregators" },
+    { id: "search", name: "search" },
+    { id: "cn-services", name: "Chinese services" },
     { id: "local-ai", name: "Local AI" }
   ],
   providers: []
@@ -55,6 +57,7 @@ const EMPTY_CATALOG: CatalogState = {
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : "Unexpected application error";
 }
+
 
 function availabilityLabel(status: AvailabilityStatus): string {
   switch (status) {

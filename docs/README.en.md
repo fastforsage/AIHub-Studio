@@ -7,7 +7,7 @@ AIHub Studio is an Electron desktop workspace with bundled Chromium for accessin
 
 ## Alpha features
 
-- Persistent AI provider catalog in the left sidebar (49 built-in services, seed v5); categories start collapsed, with search and Favorites.
+- Persistent AI provider catalog in the left sidebar (49 built-in services, seed v6); categories start collapsed, with search and Favorites.
 - Per-provider description, limits, region, API base URL and model details.
 - Automatic catalog refresh from public GitHub lists (`zebbern/no-cost-ai`, `mnfst/awesome-free-llm-apis`) at most once a day on startup, plus a manual "Refresh catalog" button in Settings.
 - Add, edit, and delete category/provider entries.
