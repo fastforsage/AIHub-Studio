@@ -23,7 +23,8 @@ describe("catalog categories", () => {
     expect(catalog.categories.map((category) => category.name)).toEqual([
       "chatbot", "music generator", "voice generator", "video generator",
       "writing helper", "research assistant", "presentation maker",
-      "image generator", "many in one", "API providers and aggregators", "search", "Local AI"
+      "image generator", "many in one", "API providers and aggregators", "search",
+      "Chinese services", "Local AI"
     ]);
     expect(catalog.providers.map((provider) => provider.name)).toContain("ChatGPT");
     expect(catalog.providers.map((provider) => provider.name)).toContain("Claude");
@@ -41,6 +42,22 @@ describe("catalog categories", () => {
     expect(selected.providers.filter((provider) => provider.enabled).map((provider) => provider.id)).toEqual(["chatgpt", "groqcloud"]);
     expect(selected.providers).toHaveLength(initial.providers.length);
     expect(() => setEnabledProviders(initial, ["missing-provider"])).toThrowError(CatalogError);
+  });
+
+  it("keeps lesser-known Chinese services out of the chatbot category", () => {
+    const catalog = createDefaultCatalog();
+    const chinese = catalog.providers.filter((provider) => provider.categoryIds.includes("cn-services"));
+    expect(chinese.map((provider) => provider.id)).toEqual([
+      "modelscope", "zai-chat", "doubao", "tencent-yuanbao", "kling",
+      "hailuo", "pixverse", "vidu", "capcut", "zhipu-api", "siliconflow-api"
+    ]);
+    for (const provider of chinese) {
+      expect(provider.categoryIds).not.toContain("chatbot");
+      expect(provider.regionTag).toBe("CN");
+    }
+    expect(catalog.providers.find((provider) => provider.id === "deepseek")?.categoryIds).toContain("chatbot");
+    expect(catalog.providers.find((provider) => provider.id === "kimi")?.categoryIds).toContain("chatbot");
+    expect(catalog.providers.find((provider) => provider.id === "qwen")?.categoryIds).toContain("chatbot");
   });
 
   it("adds a trimmed category", () => {

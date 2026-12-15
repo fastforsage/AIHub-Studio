@@ -8,7 +8,7 @@ import {
 } from "./catalogModel";
 import { POPULAR_PROVIDER_IDS } from "./catalogDefaults";
 
-const CURRENT_CATALOG_SEED_VERSION = 5;
+const CURRENT_CATALOG_SEED_VERSION = 6;
 const INCREMENTAL_PROVIDER_IDS = new Set([
   "nvidia-nim", "groqcloud", "cloudflare-workers-ai", "cohere",
   "cerebras-inference", "sambanova-cloud", "modelscope",
@@ -17,6 +17,10 @@ const INCREMENTAL_PROVIDER_IDS = new Set([
   "doubao", "tencent-yuanbao", "kling", "hailuo", "pixverse", "vidu", "capcut",
   "zhipu-api", "siliconflow-api",
   "brave", "bing", "google-search", "duckduckgo", "yandex"
+]);
+const CN_CATEGORY_PROVIDER_IDS = new Set([
+  "modelscope", "zai-chat", "doubao", "tencent-yuanbao", "kling", "hailuo",
+  "pixverse", "vidu", "capcut", "zhipu-api", "siliconflow-api"
 ]);
 
 
@@ -54,7 +58,7 @@ export class CatalogStore {
         ].includes(provider.id))
         .map((provider) => provider.id));
       const previousElevenCategoryIds = new Set(currentDefaults.categories
-        .filter((category) => category.id !== "api-providers")
+        .filter((category) => category.id !== "api-providers" && category.id !== "cn-services")
         .map((category) => category.id));
       const isPreviousCuratedCatalog =
         (parsed.providers.length === previousProviderIds.size &&
@@ -86,7 +90,8 @@ export class CatalogStore {
           if (!previous) return provider;
           const mappedPreviousCategories = previous.categoryIds
             .map((id) => legacyCategoryMap[id] ?? id)
-            .filter((id) => availableCategoryIds.has(id));
+            .filter((id) => availableCategoryIds.has(id))
+            .filter((id) => !(CN_CATEGORY_PROVIDER_IDS.has(provider.id) && id === "chatbot"));
           return {
             ...provider,
             ...previous,
@@ -247,6 +252,10 @@ function mergeIncrementalProviderDefaults(state: CatalogState, defaults: Catalog
     apiCategory = next.categories[next.categories.length - 1];
   }
 
+  // Seed 6 only regroups existing providers (adds the Chinese services category),
+  // so catalogs that are already at seed 5 must not get deleted providers back.
+  const previousSeedVersion = next.catalogSeedVersion ?? 0;
+  const addMissingProviders = previousSeedVersion < 5;
   const providerIds = new Set(next.providers.map((provider) => provider.id));
   const normalizeUrl = (value: string): string => {
     try { return new URL(value).href; } catch { return value.trim(); }
@@ -262,13 +271,20 @@ function mergeIncrementalProviderDefaults(state: CatalogState, defaults: Catalog
         existingById.apiBaseUrl = seeded.apiBaseUrl ?? existingById.apiBaseUrl;
         existingById.regionTag = seeded.regionTag ?? existingById.regionTag;
         if (INCREMENTAL_PROVIDER_IDS.has(seeded.id)) {
-          existingById.categoryIds = [...new Set([...existingById.categoryIds, ...seeded.categoryIds])];
+          // Seed 6 moved the default chatbot assignment of lesser-known Chinese
+          // services into the dedicated category; a customized assignment is kept.
+          const hadDefaultChatbotOnly = existingById.categoryIds.length === 1 && existingById.categoryIds[0] === "chatbot";
+          const previousCategoryIds = CN_CATEGORY_PROVIDER_IDS.has(seeded.id) && hadDefaultChatbotOnly
+            ? []
+            : existingById.categoryIds;
+          existingById.categoryIds = [...new Set([...previousCategoryIds, ...seeded.categoryIds])]
+            .filter((categoryId) => next.categories.some((category) => category.id === categoryId));
           existingById.catalogSource = seeded.catalogSource ?? existingById.catalogSource;
         }
       }
       continue;
     }
-    if (!INCREMENTAL_PROVIDER_IDS.has(seeded.id)) continue;
+    if (!addMissingProviders || !INCREMENTAL_PROVIDER_IDS.has(seeded.id)) continue;
     const targetCategoryIds = seeded.categoryIds
       .map((id) => id === "chatbot" ? chatbotCategory!.id : id === "api-providers" ? apiCategory!.id : id)
       .filter((id) => next.categories.some((category) => category.id === id));

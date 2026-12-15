@@ -71,13 +71,52 @@ function hostnameKey(value: string): string {
   }
 }
 
-function categoryForHeading(heading: string): string[] {
+const CN_TLDS = [".cn", ".com.cn", ".org.cn", ".net.cn"];
+const CN_PLATFORM_HOSTS = [
+  "deepseek.com", "kimi.com", "moonshot.cn", "qwen.ai", "qwenlm.ai", "aliyun.com",
+  "z.ai", "bigmodel.cn", "zhipuai.cn", "doubao.com", "volces.com", "yuanbao.tencent.com",
+  "tencent.com", "klingai.com", "kuaishou.com", "hailuoai.video", "minimax.io",
+  "pixverse.ai", "vidu.com", "vidu.cn", "capcut.com", "modelscope.cn",
+  "siliconflow.cn", "siliconflow.com", "sharedchat.cn", "netfly.top", "ai365vip.com",
+  "eqing.tech"
+];
+
+function isChineseService(url: string): boolean {
+  try {
+    const host = new URL(url).hostname.toLocaleLowerCase();
+    if (CN_TLDS.some((tld) => host.endsWith(tld))) return true;
+    return CN_PLATFORM_HOSTS.some((candidate) => host === candidate || host.endsWith("." + candidate));
+  } catch {
+    return false;
+  }
+}
+
+function mediaHints(context: string): string[] {
+  const value = context.toLocaleLowerCase();
+  const hints: string[] = [];
+  if (/\bmusic\b|\bsongs?\b|\budio\b|riffusion|stableaudio|stable audio|\bsuno\b/.test(value)) hints.push("music-generator");
+  if (/\bvoice|\btts\b|\bspeech\b|elevenlabs|fakeyou|uberduck/.test(value)) hints.push("voice-generator");
+  if (/\bvideo|runway|genmo|mochi|\bsora\b|\bveo\b|pika|kling|hailuo|pixverse|vidu/.test(value)) hints.push("video-generator");
+  if (/\bimage|\bphoto|\bpicture|dall-?e|\bflux\b|diffusion|ideogram|leonardo|firefly|krea|vheer|fotor/.test(value)) hints.push("image-generator");
+  return hints;
+}
+
+function categoryForHeading(heading: string, url: string, context = ""): string[] {
   const value = heading.toLocaleLowerCase();
-  if (/media|image|video|multimodal/.test(value)) return ["image-generator", "video-generator"];
-  if (/voice|music|audio/.test(value)) return ["voice-generator", "music-generator"];
-  if (/api|developer|inference|platform/.test(value)) return ["api-providers"];
-  if (/\bide/.test(value)) return ["many-in-one"];
-  return ["chatbot"];
+  const hints = mediaHints(context);
+  let categoryIds: string[];
+  if (/media|image|video|multimodal/.test(value)) {
+    const media = hints.filter((id) => id === "image-generator" || id === "video-generator" || id === "music-generator");
+    categoryIds = media.length > 0 ? media : ["image-generator", "video-generator"];
+  } else if (/voice|music|audio/.test(value)) {
+    const audio = hints.filter((id) => id === "voice-generator" || id === "music-generator");
+    categoryIds = audio.length > 0 ? audio : ["voice-generator", "music-generator"];
+  } else if (/api|developer|inference|platform/.test(value)) categoryIds = ["api-providers"];
+  else if (/\bide/.test(value)) categoryIds = ["many-in-one"];
+  else if (/chat|assistant/.test(value)) categoryIds = ["chatbot"];
+  else categoryIds = [];
+  if (isChineseService(url)) categoryIds = [...new Set([...categoryIds, "cn-services"])];
+  return categoryIds.length > 0 ? categoryIds : ["chatbot"];
 }
 
 function markdownCell(value: string): string {
@@ -104,7 +143,7 @@ function splitMarkdownRow(line: string): string[] {
 }
 
 function extractWebsite(firstCell: string): { name: string; url: string } | null {
-  const markdownLink = firstCell.match(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/i);
+  const markdownLink = firstCell.match(/\[([^\]]+)\]\(\s*(https?:\/\/[^\s)]+)\s*\)/i);
   if (markdownLink) {
     const url = safeHttpUrl(markdownLink[2]);
     if (url) return { name: markdownLink[1].trim(), url };
@@ -130,7 +169,7 @@ export function parseNoCostAiMarkdown(markdown: string, verifiedAt = new Date().
     const title = rawLine.match(/^#{2,4}\s+(.+)$/);
     if (title) {
       heading = title[1].replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").trim();
-      inRelevantTable = /chat interfaces|media generation|image|video|multimodal|voice(?:\s*&\s*music)?|music|developer apis|ai ides|ides/i.test(heading);
+      inRelevantTable = /chat interfaces|assistants?|media generation|image|video|multimodal|voice(?:\s*&\s*music)?|music|audio|developer apis|ai ides|ides/i.test(heading);
       continue;
     }
     if (!inRelevantTable || !rawLine.includes("|")) continue;
@@ -140,7 +179,7 @@ export function parseNoCostAiMarkdown(markdown: string, verifiedAt = new Date().
     const website = extractWebsite(cells[0]);
     if (!website) continue;
 
-    const categoryIds = categoryForHeading(heading);
+    const categoryIds = categoryForHeading(heading, website.url, [website.name, cells[1] ?? "", cells[2] ?? ""].join(" "));
     const models = cells[1] && !/^unknown$/i.test(cells[1]) ? cells[1] : "";
     const limits = cells[2] || "Не опубликованы в источнике";
     const description = [models ? "Модели/возможности: " + models : "", "Раздел: " + heading].filter(Boolean).join(". ");
@@ -208,15 +247,16 @@ export function parseFreeApiJson(raw: string, verifiedAt = new Date().toISOStrin
         })
       : [];
 
+    const region = textField(candidate.country);
     entries.push({
       id: "remote-api-" + slug(name),
       name,
       url,
       apiBaseUrl,
-      categoryIds: ["api-providers"],
+      categoryIds: region === "CN" ? ["api-providers", "cn-services"] : ["api-providers"],
       description: textField(candidate.description) ?? "Описание не опубликовано.",
       limits: modelDetails.map((model) => model.limits).filter((value): value is string => Boolean(value)).join("; ") || "Не опубликованы",
-      regionTag: textField(candidate.country),
+      regionTag: region,
       modelDetails,
       catalogSource: "github-free-apis",
       sourceUrl: CATALOG_SOURCES.freeApis.url,
