@@ -38,6 +38,20 @@
 - В CI: GitHub Actions → workflow **Build Windows x64**. Он прогоняет audit, unit-тесты, typecheck, Electron-сборку и Chromium smoke-тест, затем собирает установщик и публикует artifact `AIHub-Studio-Windows-x64-...`.
 - Linux-пакет (`release/linux-unpacked`) собирается скриптом `npm run package:linux` и workflow **Linux CI** (artifact `AIHub-Studio-Linux-x64-...`).
 
+## Релизы
+Релиз публикуется тегом `v*` (например `v0.1.12`):
+
+```bash
+git tag v0.1.12
+git push origin v0.1.12
+```
+
+Тег запускает workflow **Release**: он создаёт (или обновляет) GitHub pre-release с текстом из `ALPHA-RELEASE-NOTES.md`, параллельно собирает Windows NSIS-установщик и Linux-бандл, проверяет их и прикрепляет к релизу:
+- `AIHubStudio-Setup-0.1.12-win-x64.exe` — установщик Windows 10/11 x64;
+- `AIHubStudio-0.1.12-linux-x64.tar.gz` — распакованный Linux-бандл.
+
+Также workflow можно запустить вручную: **Actions → Release → Run workflow** (тег по умолчанию — `v<версия из package.json>`).
+
 ## Кроссплатформенность и две сборки
 Проект кроссплатформенный, поддерживаются обе линии приложения и они синхронизируются по функциональности:
 - **Общее корневое приложение** (`src/`, `tests/`, `package.json`) — код для Windows-установщика и Linux-бандла; пути в Linux соответствуют XDG.

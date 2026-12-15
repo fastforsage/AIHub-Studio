@@ -1,0 +1,170 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (defaults to v<package.json version>)"
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+env:
+  AIHUB_BUILD_NUMBER: ${{ github.run_number }}.${{ github.run_attempt }}
+
+jobs:
+  prepare:
+    name: Prepare release
+    runs-on: ubuntu-24.04
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+      version: ${{ steps.meta.outputs.version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Resolve release metadata
+        id: meta
+        run: |
+          set -euo pipefail
+          version="$(node -p 'require("./package.json").version')"
+          if [[ "${{ github.event_name }}" == "push" ]]; then
+            tag="${GITHUB_REF_NAME}"
+          elif [[ -n "${{ inputs.tag }}" ]]; then
+            tag="${{ inputs.tag }}"
+          else
+            tag="v${version}"
+          fi
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          echo "tag=${tag}" >> "$GITHUB_OUTPUT"
+          echo "Release tag: ${tag} (package version ${version})"
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" --title "AIHub Studio ${VERSION}" --notes-file ALPHA-RELEASE-NOTES.md
+          else
+            gh release create "$TAG" --target "$GITHUB_SHA" \
+              --title "AIHub Studio ${VERSION}" \
+              --notes-file ALPHA-RELEASE-NOTES.md \
+              --prerelease
+          fi
+
+  windows:
+    name: Windows x64 installer
+    needs: prepare
+    runs-on: windows-2022
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24.22.3
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Run unit tests
+        run: npm test
+
+      - name: TypeScript check
+        run: npm run typecheck
+
+      - name: Build Windows x64 installer
+        run: npm run package:win
+
+      - name: Verify installer
+        run: |
+          set -euo pipefail
+          installer="release/AIHubStudio-Setup-${{ needs.prepare.outputs.version }}-win-x64.exe"
+          if [[ ! -f "$installer" ]]; then
+            echo "Windows installer was not produced at $installer" >&2
+            ls -la release || true
+            exit 1
+          fi
+          size="$(stat -c%s "$installer" 2>/dev/null || stat -f%z "$installer")"
+          if (( size < 1048576 )); then
+            echo "Installer is unexpectedly small ($size bytes)" >&2
+            exit 1
+          fi
+          echo "Installer verified: $size bytes"
+
+      - name: Upload installer to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+        run: |
+          set -euo pipefail
+          gh release upload "$TAG" release/AIHubStudio-Setup-*-win-x64.exe --clobber
+
+  linux:
+    name: Linux x64 bundle
+    needs: prepare
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24.22.3
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Run unit tests
+        run: npm test
+
+      - name: TypeScript check
+        run: npm run typecheck
+
+      - name: Build Electron application
+        run: npm run build
+
+      - name: Chromium WebContentsView smoke test
+        run: xvfb-run -a timeout 30s npm run smoke
+
+      - name: Build Linux x64 bundle
+        run: npm run package:linux
+
+      - name: Verify Linux bundle
+        run: |
+          set -euo pipefail
+          binary="release/linux-unpacked/aihub-studio"
+          if [[ ! -x "$binary" ]]; then
+            echo "Linux bundle was not produced at $binary" >&2
+            ls -la release || true
+            exit 1
+          fi
+
+      - name: Archive Linux bundle
+        run: |
+          set -euo pipefail
+          version="${{ needs.prepare.outputs.version }}"
+          archive="AIHubStudio-${version}-linux-x64.tar.gz"
+          tar -C release -czf "$archive" linux-unpacked
+          ls -la "$archive"
+
+      - name: Upload Linux bundle to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+        run: |
+          set -euo pipefail
+          gh release upload "$TAG" AIHubStudio-*-linux-x64.tar.gz --clobber
