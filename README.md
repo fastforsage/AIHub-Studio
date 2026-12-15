@@ -2,11 +2,11 @@
 
 Cross-platform desktop workspace for cloud AI websites and local OpenAI-compatible models. The shared application is Electron + bundled Chromium + React + TypeScript.
 
-> **Alpha 0.1.10:** This is an early test release. Expect bugs and provider-specific incompatibilities. See the [Russian documentation](docs/README.ru.md), [English documentation](docs/README.en.md), and [Alpha release notes](ALPHA-RELEASE-NOTES.md).
+> **Alpha 0.1.12:** This is an early test release. Expect bugs and provider-specific incompatibilities. See the [Russian documentation](docs/README.ru.md), [English documentation](docs/README.en.md), and [Alpha release notes](ALPHA-RELEASE-NOTES.md).
 
 ## Download
 
-**[Download AIHub Studio 0.1.10-alpha.1 — Windows 10/11 x64](https://github.com/fastforsage/AIHub-Studio/releases/tag/AIHubStudio-Setup-x64)**
+**[Download AIHub Studio 0.1.10-alpha.1 — Windows 10/11 x64](https://github.com/fastforsage/AIHub-Studio/releases/tag/AIHubStudio-Setup-x64)** (the 0.1.12 installer is built by the **Build Windows x64** workflow; see Actions artifacts)
 
 The GitHub Release provides the Windows x64 installer. Download and run `AIHubStudio-Setup-<version>-win-x64.exe`.
 
@@ -18,23 +18,26 @@ The GitHub Release provides the Windows x64 installer. Download and run `AIHubSt
 
 ## UI and functionality
 
-- Persistent left AI catalog with expandable categories and Favorites.
+- Persistent left AI catalog with collapsible categories, search and Favorites (49 built-in providers at seed version 5).
+- GitHub catalog auto-sync (daily) from `zebbern/no-cost-ai` and `mnfst/awesome-free-llm-apis`, plus a manual "Refresh catalog" button in Settings.
+- Per-provider metadata: description, limits, region, API base URL and model details.
 - Add / Change / Del actions for categories and providers directly in the sidebar.
 - Cloud AI websites open as tabs in one shared workspace, with persistent Chromium profile and cookies.
 - Local AI connections use OpenAI-compatible `/v1/models` discovery and `/v1/chat/completions`.
 - Configurable HTTP, HTTPS, SOCKS4 and SOCKS5 proxy.
-- Settings and diagnostics/log viewer.
+- Frameless window with a custom title bar, resizable/collapsible sidebar and tabbed Settings workspace.
+- Diagnostics and log viewer; TLS ECH opt-out via `AIHUB_DISABLE_TLS_ECH=1`.
 - Secure renderer isolation and validated IPC bridge.
 
 ## Windows 10/11 x64
 
 The Windows build uses the same UI and Electron/Chromium runtime as Linux. App configuration is stored under `%APPDATA%\AIHubStudio`; browser data under `%LOCALAPPDATA%\AIHubStudio\Data`; logs under `%LOCALAPPDATA%\AIHubStudio\Logs`.
 
-GitHub Actions workflow **Build Windows x64** mirrors the Linux CI: it runs unit tests, TypeScript checks, the Electron build and the Chromium smoke test, then packages a Windows x64 installer with electron-builder (NSIS). Both platforms now share the same electron-builder pipeline.
+GitHub Actions workflow **Build Windows x64** mirrors the Linux CI (**Linux CI**): it runs unit tests, TypeScript checks, the Electron build and the Chromium smoke test, then packages a Windows x64 installer with electron-builder (NSIS). Both platforms share the same electron-builder pipeline and `package-lock.json`.
 
 ## Linux
 
-The original Linux implementation and Arch/CachyOS packaging workflow remain in `linux/`. The root application can be packaged for Linux with `npm run package:linux`.
+The legacy Linux sources and Arch/CachyOS packaging files remain in `linux/` for reference only; the shared root application now contains all Linux features and can be packaged for Linux with `npm run package:linux` (CI artifact `AIHub-Studio-Linux-x64-...`).
 
 ## Scope notes
 

@@ -1,28 +1,34 @@
-# AIHub Studio Alpha 0.1.10
+# AIHub Studio Alpha 0.1.12
 
 **Release channel:** Alpha  
-**Target:** Windows 10/11 x64  
-**Installer:** `AIHubStudio-Setup-x64.msi`
+**Target:** Windows 10/11 x64 (Linux bundle also built in CI)  
+**Installer:** `AIHubStudio-Setup-<version>-win-x64.exe` (NSIS, electron-builder)
 
 ## Highlights
 
-- Shared Electron + Chromium + React + TypeScript application promoted to the main application line.
-- Persistent left-side provider catalog with expandable categories and Favorites.
-- Provider websites in tabs with a shared persistent Chromium profile.
-- Local OpenAI-compatible API connections and model discovery.
-- HTTP/HTTPS/SOCKS4/SOCKS5 proxy settings.
-- Diagnostics and log viewer.
-- Windows x64 MSI packaging in GitHub Actions.
+- All Linux-line features are now part of the shared root application:
+  - 49 built-in providers (catalog seed v5) with `search` category, descriptions, limits, region tags, API base URLs and per-model details.
+  - Automatic GitHub catalog synchronization (`zebbern/no-cost-ai`, `mnfst/awesome-free-llm-apis`) once a day at startup, plus a manual "Refresh catalog" button in Settings.
+  - Frameless window with a custom title bar (minimize / maximize / close), resizable and collapsible sidebar, tabbed Settings workspace.
+  - Tab context menu (close others / close all / reload) and browser loading skeleton.
+  - Cross-domain redirects are flagged as "Protected / sign-in" in availability checks.
+  - Optional TLS ECH opt-out via `AIHUB_DISABLE_TLS_ECH=1`.
+- Catalog store migrations: seed version 5, restoration of missing built-in categories from partial catalogs, removal of the legacy `ru-cn-direct` pseudo-category.
+- Windows installer moved fully to electron-builder NSIS; the WiX/MSI toolchain and PyInstaller build are no longer used.
+- `package-lock.json` is committed; CI installs with `npm ci`.
+- Dependency audit: `tar` is pinned to 8.1.8 via npm `overrides`, so `npm audit --audit-level=high` passes (remaining advisories are moderate, inside electron-builder build-time tooling).
+- Linux CI workflow rewritten for the npm-based root project (tests, typecheck, build, Chromium smoke test, Linux bundle).
 
 ## Validation
 
-The preceding main build (0.1.9) passed the Windows CI pipeline: 143 tests across 15 test files, TypeScript check, Electron production build, Chromium WebContentsView smoke test, Windows x64 packaging, WiX MSI build, and MSI artifact verification.
-
-Alpha 0.1.10 is a documentation and release-label update on top of that baseline. The Windows CI run completed successfully on 2026-11-25 (run #14, commit `cf302e8cd6109fa543b05ee5953c8cb903b33d4a`). All 143 tests across 15 test files passed. TypeScript check, Electron production build, Chromium WebContentsView smoke test, Windows x64 packaging, WiX MSI build, and MSI verification all passed. The MSI artifact is `AIHubStudio-Windows10-x64-MSI` (136,843,395 bytes): [download from GitHub Actions](https://github.com/fastforsage/AIHub-Studio/actions/runs/45684725937). The artifact is retained until 2026-12-09.
+- 156 unit tests across 17 test files pass (`npm test`).
+- `npm run typecheck` and `npm run build` pass.
+- `npm audit --audit-level=high` passes.
+- Windows installer and Linux bundle are built by GitHub Actions workflows **Build Windows x64** and **Linux CI** (which also run the Chromium WebContentsView smoke test).
 
 ## Known limitations
 
-Conversation capture/archive, SQLite chat history, attachment extraction/export, Dockhand integration, and remote GPU telemetry are not included in this alpha.
+Conversation capture/archive, SQLite chat history, attachment extraction/export, Dockhand integration, remote GPU telemetry, the Bergamot translation prototype and the "RU & CN Direct" package are not included in this alpha. The `linux/` directory is kept for reference only.
 
 ## License
 
