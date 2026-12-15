@@ -29,6 +29,10 @@ From an Arch Linux environment, prepare a tarball containing the `linux-unpacked
 
 The CI script `packaging/arch/ci-build-install-test.sh` demonstrates the build and clean-container installation test.
 
+## Cross-platform sync
+
+The root `package.json`/`package-lock.json` in the repository is the shared cross-platform application (Windows NSIS installer and Linux bundle). `linux/package.json` (`aihub-studio-linux`) and `linux/package-lock.json` are the standalone Linux project. Both use the same `src/`/`tests/` content (kept in sync) and the same `overrides.tar = 8.1.8` pin so `npm audit --audit-level=high` passes in both.
+
 ## Future distribution
 
 The checked-in PKGBUILD is the source of truth for Arch packaging and can later be submitted to AUR or used in a signed repository. Neither AUR publication nor repository signing is part of this initial MVP.

@@ -32,11 +32,20 @@ OpenAI-compatible HTTP client в Electron Main Process. Выполняет GET /
 - type: website или local-api;
 - categoryIds;
 - favorite;
-- enabled.
+- enabled;
+- description, limits, regionTag, apiBaseUrl, modelDetails, catalogSource, sourceUrl, lastVerified (метаданные провайдера, заполняются для встроенных сервисов и при синхронизации с GitHub).
 
 Website Provider содержит URL и profileId.
 
 Local API Provider содержит API type, host, port, обнаруженные модели и выбранную модель.
+
+Seed-версия каталога — 5 (49 встроенных веб-провайдеров, категория `search`). Store восстанавливает недостающие встроенные категории из частичных файлов каталога и удаляет устаревшую псевдо-категорию `ru-cn-direct`.
+
+### CatalogUpdater
+Автоматически синхронизирует каталог из `zebbern/no-cost-ai` (README) и `mnfst/awesome-free-llm-apis` (data.json) не чаще раза в сутки при запуске через Chromium-сессию и настроенный proxy. Ручной запуск — IPC `catalog:sync` (кнопка «Обновить каталог» в настройках). Пользовательские записи и выбор пользователя не перезаписываются.
+
+### Window IPC
+Безрамочное окно (`frame: false`) с собственной строкой заголовка: `window:minimize`, `window:toggle-maximize`, `window:close`, `window:is-maximized` и событие `window:maximized-changed`.
 
 ## Данные и XDG
 - Конфигурация: XDG_CONFIG_HOME/AIHubStudio (по умолчанию ~/.config/AIHubStudio).

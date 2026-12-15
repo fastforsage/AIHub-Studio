@@ -38,6 +38,13 @@
 - В CI: GitHub Actions → workflow **Build Windows x64**. Он прогоняет audit, unit-тесты, typecheck, Electron-сборку и Chromium smoke-тест, затем собирает установщик и публикует artifact `AIHub-Studio-Windows-x64-...`.
 - Linux-пакет (`release/linux-unpacked`) собирается скриптом `npm run package:linux` и workflow **Linux CI** (artifact `AIHub-Studio-Linux-x64-...`).
 
+## Кроссплатформенность и две сборки
+Проект кроссплатформенный, поддерживаются обе линии приложения и они синхронизируются по функциональности:
+- **Общее корневое приложение** (`src/`, `tests/`, `package.json`) — код для Windows-установщика и Linux-бандла; пути в Linux соответствуют XDG.
+- **Самостоятельный Linux-проект** (`linux/`) — Linux/Arch-редакция со своим `package.json` (`aihub-studio-linux`), своим `package-lock.json` и Arch/CachyOS-упаковкой (`linux/packaging/arch/PKGBUILD`). Его `src/` и `tests/` повторяют корневые и отдельно проверяются в workflow **Linux CI**.
+
+При добавлении функции обновляйте и `src/`, и `linux/src/` (и соответствующие тесты), чтобы обе сборки оставались одинаковыми по возможностям.
+
 ## Настройка серверов
 Во вкладке **Настройки** задаются протокол, DNS/IP и порт отдельно для:
 - Dockhand;

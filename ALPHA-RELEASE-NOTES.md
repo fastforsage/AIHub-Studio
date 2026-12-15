@@ -28,7 +28,7 @@
 
 ## Known limitations
 
-Conversation capture/archive, SQLite chat history, attachment extraction/export, Dockhand integration, remote GPU telemetry, the Bergamot translation prototype and the "RU & CN Direct" package are not included in this alpha. The `linux/` directory is kept for reference only.
+Conversation capture/archive, SQLite chat history, attachment extraction/export, Dockhand integration, remote GPU telemetry, the Bergamot translation prototype and the "RU & CN Direct" package are not included in this alpha. The standalone Linux project in `linux/` is maintained in sync with the shared root application (same `src/` and `tests/`).
 
 ## License
 

@@ -33,11 +33,16 @@ The GitHub Release provides the Windows x64 installer. Download and run `AIHubSt
 
 The Windows build uses the same UI and Electron/Chromium runtime as Linux. App configuration is stored under `%APPDATA%\AIHubStudio`; browser data under `%LOCALAPPDATA%\AIHubStudio\Data`; logs under `%LOCALAPPDATA%\AIHubStudio\Logs`.
 
-GitHub Actions workflow **Build Windows x64** mirrors the Linux CI (**Linux CI**): it runs unit tests, TypeScript checks, the Electron build and the Chromium smoke test, then packages a Windows x64 installer with electron-builder (NSIS). Both platforms share the same electron-builder pipeline and `package-lock.json`.
+GitHub Actions workflow **Build Windows x64** mirrors the Linux CI (**Linux CI**): it runs unit tests, TypeScript checks, the Electron build and the Chromium smoke test, then packages a Windows x64 installer with electron-builder (NSIS). The Linux CI workflow also builds the shared Linux bundle and runs tests, typecheck and build for the standalone `linux/` project.
 
 ## Linux
 
-The legacy Linux sources and Arch/CachyOS packaging files remain in `linux/` for reference only; the shared root application now contains all Linux features and can be packaged for Linux with `npm run package:linux` (CI artifact `AIHub-Studio-Linux-x64-...`).
+AIHub Studio is a cross-platform project; both application lines are maintained and kept in sync:
+
+- **Shared root application (`src/`, `tests/`)** — the cross-platform codebase used for the Windows installer and for the Linux bundle (`npm run package:linux`, CI artifact `AIHub-Studio-Linux-x64-...`). Linux paths follow XDG directories.
+- **Standalone Linux project (`linux/`)** — the Linux/Arch edition with its own `package.json` (`aihub-studio-linux`), lockfile and Arch/CachyOS packaging (`linux/packaging/arch/PKGBUILD`). Its `src/` and `tests/` mirror the root application and are verified by the **Linux CI** workflow in a separate job.
+
+When adding a feature, update both `src/` and `linux/src/` (and the matching tests) so the two builds keep the same functionality.
 
 ## Scope notes
 
