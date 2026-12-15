@@ -6,9 +6,14 @@ Cross-platform desktop workspace for cloud AI websites and local OpenAI-compatib
 
 ## Download
 
-**[Download AIHub Studio 0.1.10-alpha.1 — Windows 10/11 x64](https://github.com/fastforsage/AIHub-Studio/releases/tag/AIHubStudio-Setup-x64)** (the 0.1.12 installer is built by the **Build Windows x64** workflow; see Actions artifacts)
+**[Download AIHub Studio 0.1.12 (Alpha) — Windows 10/11 x64](https://github.com/fastforsage/AIHub-Studio/releases/tag/v0.1.12)** · [Linux x64 bundle](https://github.com/fastforsage/AIHub-Studio/releases/tag/v0.1.12)
 
-The GitHub Release provides the Windows x64 installer. Download and run `AIHubStudio-Setup-<version>-win-x64.exe`.
+The GitHub Release provides:
+
+- Windows 10/11 x64 installer (NSIS): `AIHubStudio-Setup-0.1.12-win-x64.exe`
+- Linux x64 bundle: `AIHubStudio-0.1.12-linux-x64.tar.gz`
+
+Previous releases: [AIHub Studio 0.1.10-alpha.1](https://github.com/fastforsage/AIHub-Studio/releases/tag/AIHubStudio-Setup-x64).
 
 ## Documentation
 
@@ -34,6 +39,10 @@ The GitHub Release provides the Windows x64 installer. Download and run `AIHubSt
 The Windows build uses the same UI and Electron/Chromium runtime as Linux. App configuration is stored under `%APPDATA%\AIHubStudio`; browser data under `%LOCALAPPDATA%\AIHubStudio\Data`; logs under `%LOCALAPPDATA%\AIHubStudio\Logs`.
 
 GitHub Actions workflow **Build Windows x64** mirrors the Linux CI (**Linux CI**): it runs unit tests, TypeScript checks, the Electron build and the Chromium smoke test, then packages a Windows x64 installer with electron-builder (NSIS). The Linux CI workflow also builds the shared Linux bundle and runs tests, typecheck and build for the standalone `linux/` project.
+
+## Releases
+
+Pushing a `v*` tag (for example `v0.1.12`) runs the **Release** workflow: it creates (or updates) the GitHub pre-release from `ALPHA-RELEASE-NOTES.md`, builds the Windows NSIS installer and the Linux x64 bundle in parallel, verifies them, and uploads both as release assets. The tag can also be dispatched manually via **Actions → Release → Run workflow**.
 
 ## Linux
 

@@ -115,3 +115,5 @@ npm run smoke
 ```
 
 Для сборки Windows x64 используется GitHub Actions workflow **Build Windows x64**, для Linux — **Linux CI**. Оба используют общий `package-lock.json` (`npm ci`) и один и тот же набор проверок.
+
+Публикация релиза выполняется тегом `v*` (workflow **Release**): он создаёт GitHub pre-release, собирает `AIHubStudio-Setup-<version>-win-x64.exe` и `AIHubStudio-<version>-linux-x64.tar.gz` и прикрепляет их к релизу.

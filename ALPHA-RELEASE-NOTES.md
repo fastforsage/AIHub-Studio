@@ -19,6 +19,13 @@
 - Dependency audit: `tar` is pinned to 8.1.8 via npm `overrides`, so `npm audit --audit-level=high` passes (remaining advisories are moderate, inside electron-builder build-time tooling).
 - Linux CI workflow rewritten for the npm-based root project (tests, typecheck, build, Chromium smoke test, Linux bundle).
 
+## Downloads
+
+- **Windows 10/11 x64 installer (NSIS):** `AIHubStudio-Setup-0.1.12-win-x64.exe`
+- **Linux x64 bundle:** `AIHubStudio-0.1.12-linux-x64.tar.gz`
+
+Both assets are built and attached by the **Release** GitHub Actions workflow on the `v0.1.12` tag.
+
 ## Validation
 
 - 156 unit tests across 17 test files pass (`npm test`).

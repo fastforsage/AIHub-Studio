@@ -115,3 +115,5 @@ npm run smoke
 ```
 
 The **Build Windows x64** GitHub Actions workflow builds the Windows x64 installer; **Linux CI** builds the Linux bundle. Both share `package-lock.json` (`npm ci`) and the same verification steps.
+
+Publishing a release is done by pushing a `v*` tag (the **Release** workflow): it creates the GitHub pre-release, builds `AIHubStudio-Setup-<version>-win-x64.exe` and `AIHubStudio-<version>-linux-x64.tar.gz`, and attaches both to the release.
