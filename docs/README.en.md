@@ -1,6 +1,6 @@
 # AIHub Studio — Documentation (EN)
 
-**Documentation version:** Alpha 0.1.12  
+**Documentation version:** Alpha 0.1.13  
 **Product status:** Early alpha
 
 AIHub Studio is an Electron desktop workspace with bundled Chromium for accessing AI provider websites and local models through OpenAI-compatible APIs.
