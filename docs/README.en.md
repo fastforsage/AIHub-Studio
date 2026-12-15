@@ -1,34 +1,37 @@
 # AIHub Studio — Documentation (EN)
 
-**Documentation version:** Alpha 0.1.10  
+**Documentation version:** Alpha 0.1.12  
 **Product status:** Early alpha
 
 AIHub Studio is an Electron desktop workspace with bundled Chromium for accessing AI provider websites and local models through OpenAI-compatible APIs.
 
 ## Alpha features
 
-- Persistent AI provider catalog in the left sidebar.
-- Expandable categories and Favorites.
+- Persistent AI provider catalog in the left sidebar (49 built-in services, seed v5); categories start collapsed, with search and Favorites.
+- Per-provider description, limits, region, API base URL and model details.
+- Automatic catalog refresh from public GitHub lists (`zebbern/no-cost-ai`, `mnfst/awesome-free-llm-apis`) at most once a day on startup, plus a manual "Refresh catalog" button in Settings.
 - Add, edit, and delete category/provider entries.
-- Provider websites open as tabs in one shared workspace.
+- Provider websites open as tabs in one shared workspace; tab context menu (close others/all, reload).
 - Shared Chromium profile with persistent sessions and cookies.
 - Connections to local OpenAI-compatible APIs.
 - Automatic model discovery through `/v1/models`.
 - Local model requests through `/v1/chat/completions`.
 - HTTP, HTTPS, SOCKS4, and SOCKS5 proxy configuration.
+- Frameless window with a custom title bar; resizable and collapsible sidebar; tabbed Settings workspace.
 - Built-in diagnostics and log viewer.
-- Provider/service availability checks.
+- Provider/service availability checks; cross-domain redirects (login wall, regional gateway, bot protection) are flagged as "Protected / sign-in".
+- Optional TLS ECH opt-out via the `AIHUB_DISABLE_TLS_ECH=1` environment variable.
 
 The catalog may change over time. Listing a provider does not imply a partnership, endorsement, or official integration.
 
 ## Windows installation
 
-1. Download the MSI from the Artifacts section of the relevant GitHub Actions workflow or from the published Alpha Release.
-2. Run the installer with the permissions required by Windows Installer.
-3. Follow the installer prompts.
+1. Download `AIHubStudio-Setup-<version>-win-x64.exe` (NSIS) from the Artifacts section of the **Build Windows x64** GitHub Actions workflow or from the published Alpha Release.
+2. Run the installer with the permissions required for a per-machine install.
+3. Follow the installer prompts; you may change the installation directory.
 4. Launch **AIHub Studio** from the Start menu.
 
-The alpha MSI targets Windows 10/11 x64. CI packages the installer on a Windows runner using WiX Toolset 5.0.2.
+The alpha targets Windows 10/11 x64. CI packages the installer on a Windows runner with electron-builder (NSIS); the separate WiX/MSI toolchain is no longer used. Linux gets an unpacked bundle at `release/linux-unpacked` (`npm run package:linux`, **Linux CI** workflow).
 
 ## First steps
 
@@ -111,4 +114,4 @@ npm run build
 npm run smoke
 ```
 
-The **Build Windows MSI** GitHub Actions workflow builds the Windows x64 installer.
+The **Build Windows x64** GitHub Actions workflow builds the Windows x64 installer; **Linux CI** builds the Linux bundle. Both share `package-lock.json` (`npm ci`) and the same verification steps.

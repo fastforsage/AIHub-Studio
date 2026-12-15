@@ -1,9 +1,17 @@
-# AIHub Studio — Windows 10/11 x64
+# AIHub Studio — Windows 10/11 x64 (Alpha 0.1.12)
 
 Кроссплатформенная desktop-оболочка для облачных AI-сайтов и локальных OpenAI-совместимых моделей. Приложение построено на Electron + встроенный Chromium + React + TypeScript — тот же код, что и в Linux-версии.
 
 ## Статус
 Это ранний прототип (alpha). Полноценный редактор кода, встроенный терминал, менеджер проектов и собственный Docker API-клиент пока не реализованы.
+
+## Возможности
+- Каталог из 49 AI-провайдеров (seed v5), категории со сворачиванием, поиск и избранное.
+- Автообновление каталога из GitHub-списков `zebbern/no-cost-ai` и `mnfst/awesome-free-llm-apis` (раз в сутки при запуске) и кнопка «Обновить каталог» в настройках.
+- Описание, лимиты, регион, API endpoint и список моделей у провайдеров.
+- Безрамочное окно с собственной строкой заголовка, изменяемая ширина и сворачивание боковой панели, вкладки в настройках.
+- Проверка доступности сервисов через Chromium-сессию и proxy; междоменные редиректы помечаются как «защита / вход».
+- Отключение TLS ECH переменной окружения `AIHUB_DISABLE_TLS_ECH=1`.
 
 ## Архитектура
 - Общее приложение: Electron + Chromium + React + TypeScript (каталог `src/`).
@@ -27,7 +35,8 @@
   ```
   Установщик появится в `release/AIHubStudio-Setup-<version>-win-x64.exe` (формат NSIS).
   Для распакованного приложения без установщика: `npm run package:win:dir` → `release/win-unpacked/`.
-- В CI: GitHub Actions → workflow **Build Windows x64**. Он прогоняет unit-тесты, typecheck, Electron-сборку и Chromium smoke-тест, затем собирает установщик и публикует artifact `AIHub-Studio-Windows-x64-...`.
+- В CI: GitHub Actions → workflow **Build Windows x64**. Он прогоняет audit, unit-тесты, typecheck, Electron-сборку и Chromium smoke-тест, затем собирает установщик и публикует artifact `AIHub-Studio-Windows-x64-...`.
+- Linux-пакет (`release/linux-unpacked`) собирается скриптом `npm run package:linux` и workflow **Linux CI** (artifact `AIHub-Studio-Linux-x64-...`).
 
 ## Настройка серверов
 Во вкладке **Настройки** задаются протокол, DNS/IP и порт отдельно для:

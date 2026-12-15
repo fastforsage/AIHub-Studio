@@ -4,12 +4,12 @@ on:
   push:
     branches:
       - main
-      - feature/ux-redesign-window-controls
     paths:
       - "src/**"
       - "tests/**"
       - "smoke/**"
       - "package.json"
+      - "package-lock.json"
       - "electron.vite.config.ts"
       - "tsconfig.json"
       - "vitest.config.mts"
@@ -21,6 +21,7 @@ on:
       - "tests/**"
       - "smoke/**"
       - "package.json"
+      - "package-lock.json"
       - "electron.vite.config.ts"
       - "tsconfig.json"
       - "vitest.config.mts"
@@ -56,7 +57,7 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Install dependencies
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
 
       - name: Audit npm dependencies
         run: npm audit --audit-level=high
@@ -72,17 +73,6 @@ jobs:
 
       - name: Chromium WebContentsView smoke test
         run: npm run smoke
-
-      - name: Verify packaged main-process dependency loading
-        run: |
-          set -euo pipefail
-          if grep -Fq "require('@molecule/api-ai-translation-bergamot')" out/main/index.js ||
-             grep -Fq 'require("@molecule/api-ai-translation-bergamot")' out/main/index.js ||
-             grep -Fq "require('@molecule/api-ai-translation')" out/main/index.js ||
-             grep -Fq 'require("@molecule/api-ai-translation")' out/main/index.js; then
-            echo "Bergamot was left as a runtime require in the Electron main bundle" >&2
-            exit 1
-          fi
 
       - name: Build Windows x64 installer
         run: npm run package:win

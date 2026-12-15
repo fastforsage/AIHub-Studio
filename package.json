@@ -1,6 +1,6 @@
 {
   "name": "aihub-studio",
-  "version": "0.1.10-alpha.1",
+  "version": "0.1.12",
   "private": true,
   "description": "Unified AI workspace for cloud AI websites and local language models",
   "main": "out/main/index.js",
@@ -98,5 +98,8 @@
     "name": "AIHub Studio Contributors",
     "email": "github@users.noreply.github.com",
     "url": "https://github.com/fastforsage/AIHub-Studio"
+  },
+  "overrides": {
+    "tar": "8.1.8"
   }
 }
