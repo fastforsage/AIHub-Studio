@@ -90,6 +90,10 @@ The project maintainers do not control third-party services, their availability,
 
 To the maximum extent permitted by applicable law, the developers and maintainers disclaim liability for the user's actions when interacting with third-party providers, the user's violations of provider terms, unlawful data collection or processing by the user, and changes, outages, or decisions made by third-party services. Nothing in this notice excludes liability or statutory rights that cannot legally be excluded or limited. This notice is not legal advice.
 
+## Plans and roadmap
+
+Deferred and upcoming work (including forcing text selection and right-click on sites that block them, and a local translator for Chinese sites) is tracked in [ROADMAP.en.md](ROADMAP.en.md) / [ROADMAP.ru.md](ROADMAP.ru.md).
+
 ## Alpha limitations
 
 This alpha is intended for evaluation and testing. Bugs, UI changes, and provider incompatibilities are expected. The following are **not currently represented as implemented**:

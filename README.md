@@ -69,6 +69,7 @@
 
 - [Документация на русском](docs/README.ru.md)
 - [Documentation in English](docs/README.en.md)
+- [Роадмап / Roadmap](docs/ROADMAP.ru.md) ([EN](docs/ROADMAP.en.md))
 - [Release notes / что нового](ALPHA-RELEASE-NOTES.md)
 
 ## Разработка
