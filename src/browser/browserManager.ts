@@ -1,7 +1,17 @@
 import { randomUUID } from "node:crypto";
+import { join } from "node:path";
 import { BrowserWindow, WebContentsView, session } from "electron";
 import type { WebsiteProvider } from "../catalog/catalogModel";
 import { normalizeBrowserUrl, profilePartition, clampBrowserBounds } from "./browserUtils";
+import {
+  acceptChFromResponseHeaders,
+  ClientHintsAcceptance,
+  googleSignInIdentity,
+  GOOGLE_SIGN_IN_MATCH_PATTERN,
+  GOOGLE_SIGN_IN_PRELOAD_ID,
+  isGoogleSignInUrl,
+  withGoogleSignInHeaders
+} from "./googleSignIn";
 import { normalizeProxyServer, toElectronProxyConfig } from "./proxyConfig";
 import type { BrowserBounds, BrowserManagerState, BrowserTabInfo } from "./browserTypes";
 import { matchBrowserShortcut, type BrowserShortcutAction } from "../shared/browserShortcuts";
@@ -92,6 +102,7 @@ export class BrowserManager {
         webSecurity: true,
         allowRunningInsecureContent: false,
         webviewTag: false,
+        javascript: true,
         spellcheck: true
       }
     });
@@ -330,6 +341,7 @@ export class BrowserManager {
       // Browser permissions are deny-by-default until an explicit permission UI is designed.
       browserSession.setPermissionRequestHandler((_webContents, _permission, callback) => callback(false));
       browserSession.setPermissionCheckHandler(() => false);
+      this.configureSessionGoogleSignIn(browserSession);
       this.sessionsByPartition.set(partition, browserSession);
       await browserSession.setProxy(toElectronProxyConfig(this.proxyServer));
     })();
@@ -341,6 +353,52 @@ export class BrowserManager {
       this.configuredPartitions.delete(partition);
       this.sessionsByPartition.delete(partition);
       throw error;
+    }
+  }
+
+  /**
+   * Google's sign-in host serves its reduced "lite" flow to Electron's native
+   * User-Agent and refuses a bare Chrome one, so requests to accounts.google.com
+   * get a Chrome-shaped identity (User-Agent header, matching client hints and
+   * `navigator.userAgent` via the page preload). Other sites keep Electron's
+   * native User-Agent. See `googleSignIn.ts`.
+   */
+  private configureSessionGoogleSignIn(browserSession: Electron.Session): void {
+    const systemVersion = typeof process.getSystemVersion === "function" ? process.getSystemVersion() : "";
+    const identity = googleSignInIdentity(browserSession.getUserAgent(), {
+      platform: process.platform,
+      architecture: process.arch,
+      systemVersion
+    });
+    if (!identity) return;
+
+    const acceptance = new ClientHintsAcceptance();
+
+    browserSession.webRequest.onBeforeSendHeaders({ urls: [GOOGLE_SIGN_IN_MATCH_PATTERN] }, (details, callback) => {
+      callback({
+        requestHeaders: withGoogleSignInHeaders(details.url, details.requestHeaders, identity, acceptance.list())
+      });
+    });
+
+    browserSession.webRequest.onHeadersReceived(
+      { urls: [GOOGLE_SIGN_IN_MATCH_PATTERN], types: ["mainFrame"] },
+      (details, callback) => {
+        if (details.resourceType === "mainFrame" && isGoogleSignInUrl(details.url)) {
+          acceptance.update(acceptChFromResponseHeaders(details.responseHeaders));
+        }
+        callback({});
+      }
+    );
+
+    const filePath = join(__dirname, "../preload/googleAuthPage.js");
+    const registered = browserSession.getPreloadScripts().some((script) => script.id === GOOGLE_SIGN_IN_PRELOAD_ID);
+    if (!registered) {
+      browserSession.registerPreloadScript({
+        id: GOOGLE_SIGN_IN_PRELOAD_ID,
+        type: "frame",
+        filePath,
+        matches: [GOOGLE_SIGN_IN_MATCH_PATTERN]
+      });
     }
   }
 

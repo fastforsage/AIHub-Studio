@@ -81,11 +81,25 @@ const mocks = vi.hoisted(() => {
     fromPartition: vi.fn((partition: string) => {
       state.partitions.push(partition);
       if (!state.sessions.has(partition)) {
+        const preloadScripts: Array<{ id: string; type: string; filePath: string; matches?: string[] }> = [];
         state.sessions.set(partition, {
           setPermissionRequestHandler: vi.fn(),
           setPermissionCheckHandler: vi.fn(),
           setProxy: vi.fn(async () => undefined),
           closeAllConnections: vi.fn(async () => undefined),
+          setUserAgent: vi.fn(),
+          getUserAgent: vi.fn(() =>
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) " +
+            "AIHubStudio/0.1.14 Chrome/156.0.8078.109 Electron/45.5.0 Safari/537.36"),
+          getPreloadScripts: vi.fn(() => preloadScripts.map((script) => ({ ...script }))),
+          registerPreloadScript: vi.fn((script: { id: string; type: string; filePath: string; matches?: string[] }) => {
+            preloadScripts.push(script);
+            return script.id;
+          }),
+          webRequest: {
+            onBeforeSendHeaders: vi.fn(),
+            onHeadersReceived: vi.fn()
+          },
           fetch: vi.fn(async (url: string, _init?: RequestInit) => ({
             ok: true,
             status: 200,
@@ -151,8 +165,10 @@ describe("BrowserManager", () => {
       sandbox: true,
       webSecurity: true,
       allowRunningInsecureContent: false,
-      webviewTag: false
+      webviewTag: false,
+      javascript: true
     });
+    expect(view.options.webPreferences.javascript).toBe(true);
     expect(view.webContents.loadURL).toHaveBeenCalledWith("https://example.com/chatgpt");
   });
 
@@ -162,6 +178,74 @@ describe("BrowserManager", () => {
     expect(browserSession.setProxy).toHaveBeenCalledWith({ mode: "system" });
     expect(browserSession.setPermissionRequestHandler).toHaveBeenCalledOnce();
     expect(browserSession.setPermissionCheckHandler).toHaveBeenCalledOnce();
+  });
+
+  it("rewrites the identity only on Google sign-in requests and never changes the session agent", async () => {
+    await manager.openWebsite(website("site-a"));
+    const browserSession = [...mocks.state.sessions.values()][0];
+    expect(browserSession.webRequest.onBeforeSendHeaders).toHaveBeenCalledOnce();
+    expect(browserSession.webRequest.onHeadersReceived).toHaveBeenCalledOnce();
+
+    const [beforeSendFilter, beforeSend] = browserSession.webRequest.onBeforeSendHeaders.mock.calls[0];
+    expect(beforeSendFilter).toEqual({ urls: ["https://accounts.google.com/*"] });
+    const nativeAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) " +
+      "AIHubStudio/0.1.14 Chrome/156.0.8078.109 Electron/45.5.0 Safari/537.36";
+    const signInHeaders: Record<string, string> = { "User-Agent": nativeAgent, "Accept": "text/html" };
+    const signIn = { url: "https://accounts.google.com/v3/signin/identifier", requestHeaders: signInHeaders };
+    const callback = vi.fn();
+    beforeSend(signIn, callback);
+    const rewritten = callback.mock.calls[0][0].requestHeaders as Record<string, string>;
+    expect(rewritten["User-Agent"]).not.toContain("Electron/");
+    expect(rewritten["User-Agent"]).toContain("Chrome/156.0.0.0");
+    expect(rewritten["Sec-CH-UA"]).toContain("Chromium");
+    expect(rewritten["Accept"]).toBe("text/html");
+
+    const otherHeaders: Record<string, string> = { "User-Agent": nativeAgent };
+    const otherCallback = vi.fn();
+    beforeSend({ url: "https://example.com/", requestHeaders: otherHeaders }, otherCallback);
+    expect(otherCallback.mock.calls[0][0].requestHeaders).toBe(otherHeaders);
+    expect(otherHeaders["User-Agent"]).toBe(nativeAgent);
+
+    expect(browserSession.setUserAgent).not.toHaveBeenCalled();
+  });
+
+  it("registers the Google sign-in preload once for the sign-in host only", async () => {
+    await manager.openWebsite(website("site-a"));
+    await manager.openWebsite(website("site-b"));
+    const browserSession = [...mocks.state.sessions.values()][0];
+    expect(browserSession.registerPreloadScript).toHaveBeenCalledOnce();
+    const registration = browserSession.registerPreloadScript.mock.calls[0][0];
+    expect(registration).toMatchObject({
+      id: "aihub-google-sign-in",
+      type: "frame",
+      matches: ["https://accounts.google.com/*"]
+    });
+    expect(registration.filePath).toMatch(/[/\\]out[/\\]preload[/\\]googleAuthPage\.js$|[/\\]preload[/\\]googleAuthPage\.js$/);
+  });
+
+  it("forwards Accept-CH from sign-in responses to later sign-in requests", async () => {
+    await manager.openWebsite(website("site-a"));
+    const browserSession = [...mocks.state.sessions.values()][0];
+    const [headersFilter, onHeadersReceived] = browserSession.webRequest.onHeadersReceived.mock.calls[0];
+    expect(headersFilter).toEqual({ urls: ["https://accounts.google.com/*"], types: ["mainFrame"] });
+    const beforeSend = browserSession.webRequest.onBeforeSendHeaders.mock.calls[0][1];
+
+    const responseCallback = vi.fn();
+    onHeadersReceived({
+      url: "https://accounts.google.com/v3/signin/identifier",
+      resourceType: "mainFrame",
+      responseHeaders: { "accept-ch": ["Sec-CH-UA-Full-Version-List", "Sec-CH-UA-Arch"] }
+    }, responseCallback);
+    expect(responseCallback).toHaveBeenCalledWith({});
+
+    const requestCallback = vi.fn();
+    beforeSend({
+      url: "https://accounts.google.com/v3/signin/identifier",
+      requestHeaders: { "User-Agent": "native" }
+    }, requestCallback);
+    const rewritten = requestCallback.mock.calls[0][0].requestHeaders as Record<string, string>;
+    expect(rewritten["Sec-CH-UA-Full-Version-List"]).toBeDefined();
+    expect(rewritten["Sec-CH-UA-Arch"]).toBeDefined();
   });
 
   it("uses the configured Chromium proxy session for service availability fetches", async () => {
