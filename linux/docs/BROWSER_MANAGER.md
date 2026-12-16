@@ -41,6 +41,18 @@ A bare `host:port` is treated as HTTP. Leave the field empty to use system proxy
 
 When proxy settings change, all existing browser sessions are reconfigured and pooled connections are closed so new requests use the selected route.
 
+## Google sign-in
+
+Google's sign-in host (`accounts.google.com`) serves Electron's default User-Agent (which carries `Electron/<version>`) its reduced "lite" flow, which stops with "Your browser does not support JavaScript or has JavaScript disabled". A bare Chrome User-Agent is refused in turn ("This browser or app may not be secure") because it contradicts the rest of Electron's identity. Neither a session-wide User-Agent override nor `webContents.setUserAgent` is used: a session-wide rewrite breaks Cloudflare Turnstile (error 600010) on other sites, and changing the agent during a navigation triggers a double load or a crash.
+
+Instead, only requests to the sign-in host present a consistent Chrome-shaped identity, implemented in `src/browser/googleSignIn.ts` and wired once per browser session in `BrowserManager.configureSession`:
+
+- `webRequest.onBeforeSendHeaders` (filter `https://accounts.google.com/*`) replaces the `User-Agent` header with `… AppleWebKit/537.36 (KHTML, like Gecko) Chrome/<major>.0.0.0 Safari/537.36 <AppName>/<version>` and sets the low-entropy client hints Chromium sends on every secure request (`Sec-CH-UA`, `Sec-CH-UA-Mobile`, `Sec-CH-UA-Platform`) with Chromium's GREASE brand list for the bundled major version. Detailed hints (`Sec-CH-UA-Full-Version-List`, `Sec-CH-UA-Arch`, `Sec-CH-UA-Platform-Version`, `Sec-CH-UA-Model`, `Sec-CH-UA-Bitness`, `Sec-CH-UA-WoW64`, `Sec-CH-UA-Form-Factors`, `Sec-CH-UA-Full-Version`) are added only after the host asks for them with `Accept-CH`. On Windows the platform-version hint is omitted because Chromium reports the UniversalApiContract version (`N.0.0`), which is not the OS version exposed to Node.
+- `webRequest.onHeadersReceived` for main-frame responses from the sign-in host records `Accept-CH` in a `ClientHintsAcceptance` memory; a response without the header keeps what was already accepted, an empty header withdraws it.
+- `session.registerPreloadScript` (id `aihub-google-sign-in`, `type: "frame"`, `matches: ["https://accounts.google.com/*"]`) loads `out/preload/googleAuthPage.js`. That sandboxed preload aligns `navigator.userAgent` and `navigator.appVersion` in the page's main world with the same string through `contextBridge.executeInMainWorld`, so the page's JavaScript and the request header agree.
+
+Every other site keeps Electron's native User-Agent, `navigator.userAgent` and Chromium's own client hints. Values in the page's `navigator.userAgentData` are not modified. `setUserAgent` is never called on the session or on a view.
+
 ## Known runtime validation
 
 CI verifies unit tests, TypeScript and Electron production build. Actual rendering, sign-in/OAuth popup behavior, Wayland/X11 geometry, persistence and proxy reachability still require a runtime pass on CachyOS.

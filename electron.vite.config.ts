@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
 
 const packageMetadata = JSON.parse(
@@ -8,7 +9,19 @@ const buildNumber = process.env.AIHUB_BUILD_NUMBER?.trim() || "local";
 
 export default {
   main: {},
-  preload: {},
+  preload: {
+    build: {
+      rolldownOptions: {
+        input: {
+          index: fileURLToPath(new URL("./src/preload/index.ts", import.meta.url)),
+          googleAuthPage: fileURLToPath(new URL("./src/preload/googleAuthPage.ts", import.meta.url))
+        },
+        output: {
+          entryFileNames: "[name].js"
+        }
+      }
+    }
+  },
   renderer: {
     plugins: [react()],
     define: {

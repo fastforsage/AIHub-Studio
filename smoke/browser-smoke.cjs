@@ -1,5 +1,8 @@
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
 const http = require("node:http");
+const os = require("node:os");
+const path = require("node:path");
 const { app, BrowserWindow, WebContentsView, session } = require("electron");
 
 app.disableHardwareAcceleration();
@@ -23,7 +26,8 @@ async function loadView(window, browserSession, url) {
       sandbox: true,
       webSecurity: true,
       allowRunningInsecureContent: false,
-      webviewTag: false
+      webviewTag: false,
+      javascript: true
     }
   });
   window.contentView.addChildView(view);
@@ -72,10 +76,41 @@ async function run() {
   persistentSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
   persistentSession.setPermissionCheckHandler(() => false);
 
+  // Session preloads (the Google sign-in page preload relies on the same
+  // mechanism): register a frame script matched to the smoke origin, align
+  // navigator.userAgent in the page's main world and make sure it runs only in
+  // the session it was registered on.
+  const preloadPath = path.join(os.tmpdir(), "aihub-smoke-preload-" + process.pid + ".js");
+  fs.writeFileSync(
+    preloadPath,
+    [
+      'const { contextBridge } = require("electron");',
+      "contextBridge.executeInMainWorld({",
+      "  func: (agent) => {",
+      '    Object.defineProperty(Navigator.prototype, "userAgent", {',
+      "      configurable: true,",
+      "      get: () => agent",
+      "    });",
+      "  },",
+      '  args: ["AIHubSmoke/1.0"]',
+      "});",
+      ""
+    ].join("\n"),
+    "utf8"
+  );
+  persistentSession.registerPreloadScript({
+    id: "aihub-smoke-preload",
+    type: "frame",
+    filePath: preloadPath,
+    matches: ["http://127.0.0.1/*"]
+  });
+  assert.ok(persistentSession.getPreloadScripts().some((script) => script.id === "aihub-smoke-preload"));
+
   const firstView = await loadView(window, persistentSession, url);
   assert.equal(await firstView.webContents.getTitle(), "AIHub Chromium Smoke");
   const pageText = await firstView.webContents.executeJavaScript("document.body.textContent");
   assert.match(pageText, /Chromium profile smoke test/);
+  assert.equal(await firstView.webContents.executeJavaScript("navigator.userAgent"), "AIHubSmoke/1.0");
 
   await firstView.webContents.executeJavaScript(
     'document.cookie = "aihubSmoke=persistent; path=/; SameSite=Lax"'
@@ -88,6 +123,9 @@ async function run() {
   const isolatedView = await loadView(window, isolatedSession, url);
   const isolatedCookie = await isolatedView.webContents.executeJavaScript("document.cookie");
   assert.doesNotMatch(isolatedCookie, /aihubSmoke=persistent/);
+  const isolatedAgent = await isolatedView.webContents.executeJavaScript("navigator.userAgent");
+  assert.match(isolatedAgent, /Electron\//);
+  assert.doesNotMatch(isolatedAgent, /AIHubSmoke/);
 
   closeView(window, firstView);
   closeView(window, sameProfileView);
@@ -96,6 +134,7 @@ async function run() {
 
   await persistentSession.clearStorageData();
   await isolatedSession.clearStorageData();
+  fs.rmSync(preloadPath, { force: true });
 
   await new Promise((resolve, reject) => {
     server.close((error) => error ? reject(error) : resolve());
