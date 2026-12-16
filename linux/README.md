@@ -59,3 +59,5 @@ The generated package uses the .pkg.tar.zst format and can be installed with:
     sudo pacman -U ./<package>.pkg.tar.zst
 
 See docs/ for architecture, security, Local AI API behavior, Browser Manager and installation.
+
+Planned features and deferred ideas are tracked in the [roadmap](../docs/ROADMAP.en.md) ([RU](../docs/ROADMAP.ru.md)); the linux/ tree mirrors the root application sources.
