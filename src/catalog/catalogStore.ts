@@ -4,11 +4,12 @@ import { dirname, join } from "node:path";
 import {
   assertCatalogState,
   CatalogState,
-  createDefaultCatalog
+  createDefaultCatalog,
+  LEGACY_CATEGORY_NAMES
 } from "./catalogModel";
 import { POPULAR_PROVIDER_IDS } from "./catalogDefaults";
 
-const CURRENT_CATALOG_SEED_VERSION = 7;
+const CURRENT_CATALOG_SEED_VERSION = 8;
 const INCREMENTAL_PROVIDER_IDS = new Set([
   "nvidia-nim", "groqcloud", "cloudflare-workers-ai", "cohere",
   "cerebras-inference", "sambanova-cloud", "modelscope",
@@ -16,8 +17,15 @@ const INCREMENTAL_PROVIDER_IDS = new Set([
   "alice-ai", "gigachat", "deepseek", "kimi", "qwen", "mistral", "bothub", "gptunnel", "shedevrum", "rudalle", "sourcecraft", "zai-chat",
   "doubao", "tencent-yuanbao", "kling", "hailuo", "pixverse", "vidu", "capcut",
   "zhipu-api", "siliconflow-api",
-  "brave", "bing", "google-search", "duckduckgo", "yandex"
+  "brave", "bing", "google-search", "duckduckgo", "yandex",
+  "deepl-write", "languagetool", "quillbot", "wordtune", "grammarly"
 ]);
+// Seed 8 added the writing-helper services; they are added once when a catalog
+// from an older seed is opened and never restored after an explicit deletion.
+const WRITING_HELPER_PROVIDER_IDS = new Set([
+  "deepl-write", "languagetool", "quillbot", "wordtune", "grammarly"
+]);
+const RUSSIAN_CATEGORY_NAMES_SEED = 8;
 const CN_CATEGORY_PROVIDER_IDS = new Set([
   "modelscope", "zai-chat", "doubao", "tencent-yuanbao", "kling", "hailuo",
   "pixverse", "vidu", "capcut", "zhipu-api", "siliconflow-api"
@@ -80,9 +88,14 @@ export class CatalogStore {
         const customCategories = parsed.categories.filter((category) =>
           !legacyDefaultIds.has(category.id) && !defaultCategoryIds.has(category.id)
         );
-        const categories = currentDefaults.categories.map((category) =>
-          previousCategories.get(category.id) ?? category
-        ).concat(customCategories);
+        const categories = currentDefaults.categories.map((category) => {
+          const previous = previousCategories.get(category.id);
+          if (!previous) return category;
+          const legacyName = LEGACY_CATEGORY_NAMES[category.id];
+          const wasUntouchedEnglishDefault = legacyName !== undefined &&
+            previous.name.trim().toLocaleLowerCase() === legacyName.toLocaleLowerCase();
+          return wasUntouchedEnglishDefault ? { ...previous, name: category.name } : previous;
+        }).concat(customCategories);
         const availableCategoryIds = new Set(categories.map((category) => category.id));
         const previousProviders = new Map(parsed.providers.map((provider) => [provider.id, provider]));
         const mergedDefaults = currentDefaults.providers.map((provider) => {
@@ -252,11 +265,26 @@ function mergeIncrementalProviderDefaults(state: CatalogState, defaults: Catalog
     apiCategory = next.categories[next.categories.length - 1];
   }
 
-  // Seed 6 regrouped existing providers and seed 7 refreshes built-in service
-  // facts (pricing, registration, limits); neither adds providers, so catalogs
-  // that are already at seed 5 or newer must not get deleted providers back.
+  // Seed 6 regrouped existing providers, seed 7 refreshed built-in service
+  // facts (pricing, registration, limits) and seed 8 renamed the built-in
+  // categories to Russian and added the writing-helper services. Catalogs at
+  // seed 5 or newer must not get their deliberately deleted providers back,
+  // so only the providers introduced by a later seed are added once.
   const previousSeedVersion = next.catalogSeedVersion ?? 0;
   const addMissingProviders = previousSeedVersion < 5;
+
+  if (previousSeedVersion < RUSSIAN_CATEGORY_NAMES_SEED) {
+    // Untouched English defaults get the Russian display name; a category the
+    // user renamed keeps their wording. Identifiers never change.
+    for (const category of next.categories) {
+      const legacyName = LEGACY_CATEGORY_NAMES[category.id];
+      const defaultCategory = defaults.categories.find((item) => item.id === category.id);
+      if (!legacyName || !defaultCategory) continue;
+      if (category.name.trim().toLocaleLowerCase() === legacyName.toLocaleLowerCase()) {
+        category.name = defaultCategory.name;
+      }
+    }
+  }
   const providerIds = new Set(next.providers.map((provider) => provider.id));
   const normalizeUrl = (value: string): string => {
     try { return new URL(value).href; } catch { return value.trim(); }
@@ -288,7 +316,8 @@ function mergeIncrementalProviderDefaults(state: CatalogState, defaults: Catalog
       }
       continue;
     }
-    if (!addMissingProviders || !INCREMENTAL_PROVIDER_IDS.has(seeded.id)) continue;
+    const isNewWritingHelper = previousSeedVersion < RUSSIAN_CATEGORY_NAMES_SEED && WRITING_HELPER_PROVIDER_IDS.has(seeded.id);
+    if (!(addMissingProviders && INCREMENTAL_PROVIDER_IDS.has(seeded.id)) && !isNewWritingHelper) continue;
     const targetCategoryIds = seeded.categoryIds
       .map((id) => id === "chatbot" ? chatbotCategory!.id : id === "api-providers" ? apiCategory!.id : id)
       .filter((id) => next.categories.some((category) => category.id === id));

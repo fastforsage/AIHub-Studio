@@ -8,7 +8,7 @@ Target: Arch Linux / CachyOS x86_64, Wayland and X11.
 
 - Electron desktop runtime with isolated preload bridge;
 - XDG-compliant application paths;
-- AI catalog with 49 built-in providers (seed v6), collapsible categories, search, Favorites and Add / Change / Del context menus;
+- AI catalog with 54 built-in providers (seed v8), Russian category names, empty categories hidden, collapsible categories, search, Favorites and context menus;
 - per-provider description, limits, region, API base URL and model details;
 - daily GitHub catalog synchronization (`zebbern/no-cost-ai`, `mnfst/awesome-free-llm-apis`) and a manual "Refresh catalog" action in Settings;
 - Cloud Site entries and OpenAI-compatible Local AI entries;

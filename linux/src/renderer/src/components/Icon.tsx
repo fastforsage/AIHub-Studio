@@ -17,7 +17,12 @@ const paths: Record<string, ReactNode> = {
   info: <><circle cx="12" cy="12" r="9" /><path d="M12 11v5m0-8h.01" /></>,
   card: <><rect x="2.5" y="5" width="19" height="14" rx="2.5" /><path d="M2.5 10h19M6.5 15h4" /></>,
   gauge: <><path d="M4 18a8.5 8.5 0 1 1 16 0" /><path d="m12 18 4.2-6" /><circle cx="12" cy="18" r="1.2" /></>,
-  user: <><circle cx="12" cy="8" r="3.6" /><path d="M4.8 20a7.4 7.4 0 0 1 14.4 0" /></>
+  user: <><circle cx="12" cy="8" r="3.6" /><path d="M4.8 20a7.4 7.4 0 0 1 14.4 0" /></>,
+  search: <><circle cx="11" cy="11" r="6.5" /><path d="m20 20-4.4-4.4" /></>,
+  back: <><path d="M19 12H5" /><path d="m11 5-7 7 7 7" /></>,
+  forward: <><path d="M5 12h14" /><path d="m13 5 7 7-7 7" /></>,
+  reload: <><path d="M20 12a8 8 0 1 1-2.35-5.65" /><path d="M20 4v5h-5" /></>,
+  home: <><path d="M3 11.5 12 4l9 7.5" /><path d="M5.5 10v10h13V10" /></>
 };
 
 export function Icon({ name, size = 16 }: { name: keyof typeof paths; size?: number }) {

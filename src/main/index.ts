@@ -2,9 +2,12 @@ import { app, BrowserWindow, IpcMainInvokeEvent, Menu } from "electron";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { BrowserManager } from "../browser/browserManager";
+import { installRendererContextMenu } from "../browser/pageContextMenu";
 import { BrowserSettingsStore } from "../browser/browserSettingsStore";
+import { BrowserSessionStore } from "../browser/browserSessionStore";
 import { LocalAiManager } from "../local-ai/localAiManager";
 import { CatalogStore } from "../catalog/catalogStore";
+import type { WebsiteProvider } from "../catalog/catalogModel";
 import { resolveAppPaths } from "../shared/appPaths";
 import { registerBrowserIpc } from "./browserIpc";
 import { registerCatalogIpc } from "./catalogIpc";
@@ -79,6 +82,7 @@ function createMainWindow(): BrowserWindow {
   });
 
   removeNativeApplicationMenu(Menu, window);
+  installRendererContextMenu(window.webContents);
   forwardMaximizedState(window);
   mainWindow = window;
   window.webContents.on("render-process-gone", (_event, details) => {
@@ -132,14 +136,39 @@ async function bootstrap(): Promise<void> {
 
   const catalogStore = new CatalogStore(join(paths.config, "catalog.json"));
   const browserSettings = new BrowserSettingsStore(join(paths.config, "browser-settings.json"));
+  const browserSession = new BrowserSessionStore(join(paths.config, "browser-session.json"));
   await catalogStore.initialize();
   const initialBrowserSettings = await browserSettings.initialize();
+  await browserSession.initialize();
 
   browserManager = new BrowserManager(
     () => mainWindow,
     (state) => {
       const target = mainWindow;
       if (target && !target.isDestroyed()) target.webContents.send("browser:changed", state);
+    },
+    {
+      onShortcut: (action) => {
+        const target = mainWindow;
+        if (target && !target.isDestroyed()) target.webContents.send("browser:shortcut", action);
+      },
+      getProviders: () => catalogStore.get().providers
+        .filter((provider): provider is WebsiteProvider => provider.type === "website" && provider.enabled)
+        .sort((left, right) => Number(right.favorite) - Number(left.favorite)),
+      onAskProvider: (provider, prompt) => {
+        void (async () => {
+          try {
+            const injected = await browserManager?.askProvider(provider, prompt);
+            if (!injected) {
+              diagnosticsManager?.log("warn", "browser", "Could not insert the prompt into the service chat input", {
+                providerId: provider.id
+              });
+            }
+          } catch (error) {
+            diagnosticsManager?.log("warn", "browser", "Could not open service for Ask AI action", error);
+          }
+        })();
+      }
     }
   );
 
@@ -154,7 +183,7 @@ async function bootstrap(): Promise<void> {
   }).catch((error: unknown) => {
     diagnosticsManager?.log("warn", "catalog", "Automatic catalog synchronization failed; existing catalog was preserved", error);
   });
-  registerBrowserIpc(browserManager, catalogStore, browserSettings, isTrustedRenderer);
+  registerBrowserIpc(browserManager, catalogStore, browserSettings, isTrustedRenderer, browserSession);
   registerLocalAiIpc(new LocalAiManager(), catalogStore, isTrustedRenderer);
   registerDiagnosticsIpc(diagnosticsManager, isTrustedRenderer);
   registerServiceAvailabilityIpc(new ServiceAvailabilityManager(() => catalogStore.get().providers, (input, init) => browserManager!.fetchForAvailability(input, init)), isTrustedRenderer);

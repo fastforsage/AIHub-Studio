@@ -4,6 +4,9 @@ import type { WebsiteProvider } from "../catalog/catalogModel";
 import { normalizeBrowserUrl, profilePartition, clampBrowserBounds } from "./browserUtils";
 import { normalizeProxyServer, toElectronProxyConfig } from "./proxyConfig";
 import type { BrowserBounds, BrowserManagerState, BrowserTabInfo } from "./browserTypes";
+import { matchBrowserShortcut, type BrowserShortcutAction } from "../shared/browserShortcuts";
+import { installPageContextMenu } from "./pageContextMenu";
+import { buildPromptInjectionScript } from "./promptInjection";
 
 interface BrowserTabRecord {
   id: string;
@@ -18,6 +21,17 @@ interface BrowserTabRecord {
 
 type WindowAccessor = () => BrowserWindow | null;
 type StateListener = (state: BrowserManagerState) => void;
+type ProviderAccessor = () => WebsiteProvider[];
+
+export interface BrowserManagerOptions {
+  onShortcut?: (action: BrowserShortcutAction) => void;
+  /** Services available for the page right-click menu ("Спросить у AI"). */
+  getProviders?: ProviderAccessor;
+  /** Opens the target service tab and sends the text there. */
+  onAskProvider?: (provider: WebsiteProvider, prompt: string) => void;
+  /** Retry delays for finding the chat input on a freshly opened page. */
+  promptRetryDelaysMs?: readonly number[];
+}
 
 const HIDDEN_BOUNDS: BrowserBounds = { x: 0, y: 0, width: 0, height: 0 };
 
@@ -29,10 +43,15 @@ export class BrowserManager {
   private activeTabId: string | null = null;
   private viewportBounds: BrowserBounds = HIDDEN_BOUNDS;
 
+  private readonly options: BrowserManagerOptions;
+
   constructor(
     private readonly getWindow: WindowAccessor,
-    private readonly onChange: StateListener
-  ) {}
+    private readonly onChange: StateListener,
+    options: BrowserManagerOptions = {}
+  ) {
+    this.options = options;
+  }
 
   getState(): BrowserManagerState {
     this.pruneUnavailableTabs();
@@ -191,10 +210,59 @@ export class BrowserManager {
     return this.getState();
   }
 
-  reload(tabId: string): BrowserManagerState {
+  /**
+   * Opens the target provider tab (creating or reusing it) and puts the prompt
+   * into its chat input. The page is loaded first, then the injection is retried
+   * for a few seconds because single-page chats mount their composer late.
+   * The user reviews and sends the message themselves.
+   */
+  async askProvider(provider: WebsiteProvider, prompt: string): Promise<boolean> {
+    await this.openWebsite(provider);
+    const tab = [...this.tabs.values()].find((item) => item.providerId === provider.id);
+    if (!tab) return false;
+    return this.injectPrompt(tab.id, prompt);
+  }
+
+  async injectPrompt(tabId: string, prompt: string): Promise<boolean> {
+    const tab = this.tabs.get(tabId);
+    if (!tab) return false;
+    const contents = this.getLiveContents(tab);
+    if (!contents) return false;
+
+    const liveContents = contents;
+    const waitForLoad = async (): Promise<void> => {
+      if (!liveContents.isLoading()) return;
+      await new Promise<void>((resolve) => {
+        const timer = setTimeout(finish, 6000);
+        const onStop = () => finish();
+        function finish() { clearTimeout(timer); liveContents.removeListener("did-stop-loading", onStop); resolve(); }
+        liveContents.on("did-stop-loading", onStop);
+      });
+    };
+    await waitForLoad();
+
+    const script = buildPromptInjectionScript(prompt);
+    for (const delay of this.options.promptRetryDelaysMs ?? [300, 1200, 2200, 3200]) {
+      if (delay > 0) await new Promise((resolve) => setTimeout(resolve, delay));
+      if (!this.tabs.has(tabId) || contents.isDestroyed()) return false;
+      try {
+        const result = await contents.executeJavaScript(script, true);
+        if (result === "ok") return true;
+      } catch {
+        // The page may still be navigating; retry after the delay.
+      }
+    }
+    return false;
+  }
+
+  reload(tabId: string, ignoreCache = false): BrowserManagerState {
     const tab = this.requireTab(tabId);
     if (!tab) return this.getState();
-    this.getLiveContents(tab)?.reload();
+    const contents = this.getLiveContents(tab);
+    if (contents) {
+      if (ignoreCache) contents.reloadIgnoringCache();
+      else contents.reload();
+    }
     return this.getState();
   }
 
@@ -278,6 +346,34 @@ export class BrowserManager {
 
   private attachEvents(tab: BrowserTabRecord): void {
     const contents = tab.view.webContents;
+
+    if (this.options.onShortcut) {
+      const onShortcut = this.options.onShortcut;
+      // Embedded pages receive keyboard focus, so browser-chrome shortcuts must be
+      // captured before the page handles them and forwarded to the renderer.
+      contents.on("before-input-event", (event, input) => {
+        if (this.activeTabId !== tab.id) return;
+        const action = matchBrowserShortcut({
+          type: input.type,
+          key: input.key,
+          control: input.control,
+          meta: input.meta,
+          alt: input.alt,
+          shift: input.shift
+        });
+        if (!action) return;
+        event.preventDefault();
+        onShortcut(action);
+      });
+    }
+
+    // Right-click inside the page gets a native menu: copy/paste, links,
+    // spelling and "Спросить у AI" for the selected text.
+    installPageContextMenu(contents, {
+      providers: () => this.options.getProviders?.() ?? [],
+      currentProviderId: () => tab.providerId,
+      askProvider: (provider, prompt) => this.options.onAskProvider?.(provider, prompt)
+    });
 
     contents.setWindowOpenHandler(({ url }) => {
       // Treat safe target=_blank links and OAuth redirects as navigation in the same tab.

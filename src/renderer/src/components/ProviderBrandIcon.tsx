@@ -62,7 +62,12 @@ const BRANDS: Record<string, BrandDefinition> = {
   duckduckgo: { glyph: "D", brand: "duckduckgo" },
   yandex: { glyph: "Я", brand: "yandex" },
   "opencode-zen": { glyph: "⌘", brand: "opencode" },
-  "kilo-ai-gateway": { glyph: "K", brand: "kilo" }
+  "kilo-ai-gateway": { glyph: "K", brand: "kilo" },
+  "deepl-write": { glyph: "D", brand: "deepl" },
+  languagetool: { glyph: "L", brand: "languagetool" },
+  quillbot: { glyph: "Q", brand: "quillbot" },
+  wordtune: { glyph: "W", brand: "wordtune" },
+  grammarly: { glyph: "G", brand: "grammarly" }
 };
 
 const BRAND_ACCENTS: Record<string, string> = {
@@ -76,7 +81,8 @@ const BRAND_ACCENTS: Record<string, string> = {
   vidu: "#ff5c7a", capcut: "#9aa7bd", siliconflow: "#6e29f6", brave: "#fb542b",
   bing: "#1fa7ff", duckduckgo: "#de5833", yandex: "#fc3f1d", sber: "#21a038",
   gamma: "#8b5cf6", shedevrum: "#ff8a3d", kandinsky: "#8b6cff", sourcecraft: "#3d8bfd",
-  bothub: "#4f8cff", gptunnel: "#8c7bff", deepwiki: "#2fb4cc"
+  bothub: "#4f8cff", gptunnel: "#8c7bff", deepwiki: "#2fb4cc",
+  deepl: "#0f2b46", languagetool: "#1f9d55", quillbot: "#2ec08a", wordtune: "#ff6b4a", grammarly: "#15c39a"
 };
 
 export function providerBrandClass(providerId: string): string {

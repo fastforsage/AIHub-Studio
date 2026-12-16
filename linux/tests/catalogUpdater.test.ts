@@ -114,6 +114,17 @@ pollinations.ai | Image generation | Unlimited
     expect(byMediaHost("image.example")?.categoryIds).toEqual(["image-generator"]);
   });
 
+  it("classifies writing and grammar tools into the writing-helper category", () => {
+    const markdown = `### Writing Assistants
+| Link | Free Models | Limits |
+| --- | --- | --- |
+| [Grammar Fix](https://grammarfix.example/) | Grammar and style checker | 3 checks/day |
+| [Paraphrase Pro](https://paraphrase.example/) | Rewriter | 100 words |
+`;
+    const entries = parseNoCostAiMarkdown(markdown, "2026-12-15T00:00:00.000Z");
+    expect(entries.map((entry) => entry.categoryIds)).toEqual([["writing-helper"], ["writing-helper"]]);
+  });
+
   it("parses API providers and per-model limits from mnfst data.json", () => {
     const raw = JSON.stringify({
       lastUpdated: "2026-11-15",
