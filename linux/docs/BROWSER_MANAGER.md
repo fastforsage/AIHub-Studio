@@ -19,11 +19,11 @@ Tabs for the same provider reuse its existing tab. Session profile data is store
 - Renderer does not receive Node.js or raw Electron IPC access.
 - Browser views are hidden when the catalog/settings workspace is active.
 
-## Toolbar, shortcuts and session restore
+## Shortcuts, context menu and session restore
 
-- The renderer draws a browser toolbar above the `WebContentsView` (back/forward/reload/home and an address bar); it calls the narrow `browser:back`, `browser:forward`, `browser:reload`, `browser:navigate` IPC channels.
-- Address bar input is resolved by `src/shared/browserAddress.ts`: HTTP(S) URLs and bare hostnames are normalized, unsafe schemes are rejected and plain words become a DuckDuckGo query.
-- `before-input-event` on each embedded view maps browser shortcuts (Alt+←/→, F5, Ctrl/Cmd+R, Ctrl/Cmd+Shift+R, Ctrl/Cmd+L, Alt+Home, Ctrl/Cmd+W, Ctrl/Cmd+K/T) and forwards them to the renderer over `browser:shortcut`; the renderer `keydown` handler uses the same table in `src/shared/browserShortcuts.ts`.
+- There is no address toolbar: pages use the full workspace area, and navigation is available via shortcuts and the context menu. The renderer still calls the narrow `browser:back`, `browser:forward`, `browser:reload`, `browser:navigate` IPC channels for those actions.
+- `before-input-event` on each embedded view maps browser shortcuts (Alt+←/→, F5, Ctrl/Cmd+R, Ctrl/Cmd+Shift+R, Alt+Home, Ctrl/Cmd+W, Ctrl/Cmd+K/T) and forwards them to the renderer over `browser:shortcut`; the renderer `keydown` handler uses the same table in `src/shared/browserShortcuts.ts`.
+- Right-click inside an embedded page opens a native menu built by `src/browser/pageContextMenu.ts`: cut/copy/paste/select-all (with spell-check suggestions), copy link, open link in this tab or in the system browser, DuckDuckGo search and "Спросить у AI". The Ask AI action opens the chosen service tab (or reuses it), waits for load and inserts the prompt into its chat composer through `buildPromptInjectionScript` (`src/browser/promptInjection.ts`) without submitting the form; the user reviews and sends it. Prompts are never executed as code and safe URL normalization applies to links. The same module installs a cut/copy/paste menu for the application renderer window, because the native application menu is removed.
 - The list of open providers (max 8) and the active provider are stored in `browser-session.json` under the config directory and restored on the next launch; the file is a best-effort cache, malformed content falls back to an empty session.
 - While the quick-open palette (Ctrl+K) or another modal overlay is open, the active browser view is hidden so the overlay can cover the whole window.
 

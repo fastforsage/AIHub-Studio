@@ -7,13 +7,13 @@ AIHub Studio is an Electron desktop workspace with bundled Chromium for accessin
 
 ## Alpha features
 
-- Persistent AI provider catalog in the left sidebar (49 built-in services, seed v6); categories start collapsed, with search and Favorites.
+- Persistent AI provider catalog in the left sidebar (54 built-in services, seed v8); Russian category names, empty categories hidden, categories start collapsed, with search and Favorites.
 - Per-provider description, limits, region, API base URL and model details.
 - Automatic catalog refresh from public GitHub lists (`zebbern/no-cost-ai`, `mnfst/awesome-free-llm-apis`) at most once a day on startup, plus a manual "Refresh catalog" button in Settings.
 - Add, edit, and delete category/provider entries.
 - Provider websites open as tabs in one shared workspace; tab context menu (close others/all, reload).
-- Embedded browser toolbar: back/forward, reload, home, and an address bar that turns plain words into a DuckDuckGo search.
-- Browser-style shortcuts: Alt+←/→, F5, Ctrl+R (Ctrl+Shift+R for a cache-bypassing reload), Ctrl+L, Alt+Home, Ctrl+W, and Ctrl+K / Ctrl+T for the quick-open palette.
+- Native right-click menu inside embedded pages: cut/copy/paste, copy link, open link in the system browser, spelling suggestions, and "Ask AI" for the selected text (inserts the fragment into the target service chat input). The app's own fields also get working copy/paste.
+- Browser-style shortcuts: Alt+←/→, F5, Ctrl+R (Ctrl+Shift+R for a cache-bypassing reload), Alt+Home, Ctrl+W, and Ctrl+K / Ctrl+T for the quick-open palette (also available from the sidebar button).
 - Open website tabs are restored on the next launch (last 8 services).
 - Catalog page search (name, description, pricing, limits, region), a free-only filter and a free-first sort order.
 - Rich service cards: logos, description, pricing, limits, registration, access-tier and region badges.

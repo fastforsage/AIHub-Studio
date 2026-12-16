@@ -3,7 +3,6 @@ export type BrowserShortcutAction =
   | "forward"
   | "reload"
   | "hard-reload"
-  | "focus-address"
   | "home"
   | "close-tab"
   | "open-palette";
@@ -34,7 +33,6 @@ export function matchBrowserShortcut(input: BrowserShortcutInput): BrowserShortc
   if (alt && !mod && !shift && key === "arrowright") return "forward";
   if (plain && key === "f5") return "reload";
   if (mod && !alt && key === "r") return shift ? "hard-reload" : "reload";
-  if (mod && !alt && !shift && key === "l") return "focus-address";
   if (alt && !mod && !shift && key === "home") return "home";
   if (mod && !alt && !shift && key === "w") return "close-tab";
   if (mod && !alt && !shift && (key === "k" || key === "t")) return "open-palette";

@@ -79,20 +79,39 @@ export class CatalogError extends Error {
 }
 
 export const DEFAULT_CATEGORIES: ReadonlyArray<Category> = [
-  { id: "chatbot", name: "chatbot" },
-  { id: "music-generator", name: "music generator" },
-  { id: "voice-generator", name: "voice generator" },
-  { id: "video-generator", name: "video generator" },
-  { id: "writing-helper", name: "writing helper" },
-  { id: "research-assistant", name: "research assistant" },
-  { id: "presentation-maker", name: "presentation maker" },
-  { id: "image-generator", name: "image generator" },
-  { id: "many-in-one", name: "many in one" },
-  { id: "api-providers", name: "API providers and aggregators" },
-  { id: "search", name: "search" },
-  { id: "cn-services", name: "Chinese services" },
-  { id: "local-ai", name: "Local AI" },
+  { id: "chatbot", name: "Чат-боты" },
+  { id: "music-generator", name: "Генерация музыки" },
+  { id: "voice-generator", name: "Озвучка и голос" },
+  { id: "video-generator", name: "Генерация видео" },
+  { id: "writing-helper", name: "Помощник для текста" },
+  { id: "research-assistant", name: "Исследования" },
+  { id: "presentation-maker", name: "Презентации" },
+  { id: "image-generator", name: "Генерация изображений" },
+  { id: "many-in-one", name: "Универсальные" },
+  { id: "api-providers", name: "API и агрегаторы" },
+  { id: "search", name: "Поиск" },
+  { id: "cn-services", name: "Китайские сервисы" },
+  { id: "local-ai", name: "Локальный AI" },
 ];
+
+// Previous English display names of the built-in categories. Used only to
+// recognize untouched defaults during the seed 8 migration and to upgrade
+// legacy catalogs; identifiers never change.
+export const LEGACY_CATEGORY_NAMES: Readonly<Record<string, string>> = {
+  chatbot: "chatbot",
+  "music-generator": "music generator",
+  "voice-generator": "voice generator",
+  "video-generator": "video generator",
+  "writing-helper": "writing helper",
+  "research-assistant": "research assistant",
+  "presentation-maker": "presentation maker",
+  "image-generator": "image generator",
+  "many-in-one": "many in one",
+  "api-providers": "API providers and aggregators",
+  search: "search",
+  "cn-services": "Chinese services",
+  "local-ai": "Local AI"
+};
 
 import { POPULAR_PROVIDER_IDS } from "./catalogDefaults";
 
@@ -155,6 +174,11 @@ const DEFAULT_WEBSITES: ReadonlyArray<{ id: string; name: string; url: string; c
   { id: "google-search", name: "Google", url: "https://www.google.com/search", categoryIds: ["search"] },
   { id: "duckduckgo", name: "DuckDuckGo", url: "https://duckduckgo.com/", categoryIds: ["search"] },
   { id: "yandex", name: "Яндекс", url: "https://yandex.ru/", categoryIds: ["search"] },
+  { id: "deepl-write", name: "DeepL Write", url: "https://www.deepl.com/write", categoryIds: ["writing-helper"] },
+  { id: "languagetool", name: "LanguageTool", url: "https://languagetool.org/", categoryIds: ["writing-helper"] },
+  { id: "quillbot", name: "QuillBot", url: "https://quillbot.com/", categoryIds: ["writing-helper"] },
+  { id: "wordtune", name: "Wordtune", url: "https://www.wordtune.com/", categoryIds: ["writing-helper"] },
+  { id: "grammarly", name: "Grammarly", url: "https://app.grammarly.com/", categoryIds: ["writing-helper"] },
 ];
 
 const DEFAULT_PROVIDER_INFO: Record<string, ProviderFacts> = {
@@ -550,12 +574,52 @@ const DEFAULT_PROVIDER_INFO: Record<string, ProviderFacts> = {
     registration: "Не требуется (для персональных функций — Яндекс ID).",
     regionTag: "RU"
   },
+  "deepl-write": {
+    description: "AI-редактор DeepL: исправляет грамматику и пунктуацию, предлагает варианты формулировок и меняет стиль текста.",
+    accessTier: "freemium",
+    pricing: "Бесплатно до 1 500 символов за текст без аккаунта · Write Pro $7,49–9,49/чел. в месяц (как дополнение к DeepL Pro).",
+    limits: "Бесплатно: до 1 500 символов за один текст без входа, до 2 000 символов с аккаунтом; Write Pro снимает ограничение на длину текста.",
+    registration: "Для бесплатного Write аккаунт не обязателен; Write Pro оформляется поверх тарифа DeepL Pro.",
+    regionTag: "EU"
+  },
+  "languagetool": {
+    description: "Проверка грамматики, орфографии и стиля более чем на 30 языках, включая русский, плюс AI-перефразирование предложений.",
+    accessTier: "freemium",
+    pricing: "Бесплатно · Premium от ~$5,83/мес при годовой оплате (около $69,90/год).",
+    limits: "Бесплатно: до 2 000 символов в одном тексте, 3 AI-перефразирования предложений в день; часть стилевых проверок и браузерное расширение — в Premium.",
+    registration: "Для веб-редактора не требуется; аккаунт нужен для Premium и расширений.",
+    regionTag: "EU"
+  },
+  "quillbot": {
+    description: "Перефразирование, сокращение и переписывание текста в разных режимах, проверка грамматики, суммаризатор и генератор цитирований.",
+    accessTier: "freemium",
+    pricing: "Бесплатно · Premium $19,95/мес, $39,95 за 3 месяца или $99,95/год ($8,33/мес).",
+    limits: "Бесплатно: перефраз до ~100–125 слов за раз в двух режимах (Standard и Fluency), базовая проверка грамматики; все режимы и плагиат-чек — в Premium.",
+    registration: "Почта или Google. Карта не нужна для бесплатного тарифа.",
+    regionTag: "US"
+  },
+  "wordtune": {
+    description: "Переписывание и улучшение предложений: формальный или разговорный тон, расширение и сокращение текста, исправление орфографии.",
+    accessTier: "freemium",
+    pricing: "Бесплатно (Basic) · Advanced $6,99/мес · Unlimited $9,99/мес (дешевле при годовой оплате).",
+    limits: "Бесплатно: 10 переписываний и AI-подсказок в день, 3 саммари в месяц, неограниченная проверка орфографии; проверка грамматики — на платных тарифах.",
+    registration: "Почта или Google. Для бесплатного Basic карта не нужна.",
+    regionTag: "US"
+  },
+  "grammarly": {
+    description: "Проверка грамматики, орфографии и тональности, переписывание предложений и генеративные ответы прямо в поле ввода.",
+    accessTier: "freemium",
+    pricing: "Бесплатно · Pro $30/мес или $144/год ($12/мес).",
+    limits: "Бесплатно: исправление ошибок, определение тона и 100 AI-запросов в месяц; полные переписывания предложений и расширенные подсказки — в Pro.",
+    registration: "Почта, Google или Apple. Карта не нужна для бесплатного тарифа.",
+    regionTag: "US"
+  },
 };
 
 export function createDefaultCatalog(): CatalogState {
   return {
     version: 1,
-    catalogSeedVersion: 7,
+    catalogSeedVersion: 8,
     categories: DEFAULT_CATEGORIES.map((item) => ({ ...item })),
     providers: DEFAULT_WEBSITES.map((item) => {
       const facts = DEFAULT_PROVIDER_INFO[item.id];

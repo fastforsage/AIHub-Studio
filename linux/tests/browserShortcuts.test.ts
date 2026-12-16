@@ -9,8 +9,7 @@ describe("matchBrowserShortcut", () => {
     expect(matchBrowserShortcut({ key: "r", control: true })).toBe("reload");
     expect(matchBrowserShortcut({ key: "r", meta: true })).toBe("reload");
     expect(matchBrowserShortcut({ key: "R", control: true, shift: true })).toBe("hard-reload");
-    expect(matchBrowserShortcut({ key: "l", control: true })).toBe("focus-address");
-    expect(matchBrowserShortcut({ key: "L", meta: true })).toBe("focus-address");
+    expect(matchBrowserShortcut({ key: "l", control: true })).toBeNull();
     expect(matchBrowserShortcut({ key: "Home", alt: true })).toBe("home");
     expect(matchBrowserShortcut({ key: "w", control: true })).toBe("close-tab");
     expect(matchBrowserShortcut({ key: "k", control: true })).toBe("open-palette");
@@ -23,7 +22,6 @@ describe("matchBrowserShortcut", () => {
     expect(matchBrowserShortcut({ key: "r", control: true, type: "rawKeyDown" })).toBe("reload");
     expect(matchBrowserShortcut({ key: "r" })).toBeNull();
     expect(matchBrowserShortcut({ key: "k" })).toBeNull();
-    expect(matchBrowserShortcut({ key: "l", control: true, shift: true })).toBeNull();
     expect(matchBrowserShortcut({ key: "ArrowLeft" })).toBeNull();
     expect(matchBrowserShortcut({ key: "ArrowLeft", alt: true, control: true })).toBeNull();
   });

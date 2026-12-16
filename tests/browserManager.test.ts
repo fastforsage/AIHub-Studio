@@ -35,10 +35,15 @@ const mocks = vi.hoisted(() => {
       this.windowOpenHandler = handler;
     }
 
+    removeListener = vi.fn();
+
     loadURL = vi.fn(async (url: string) => {
       this.currentUrl = url;
       this.emit("did-navigate", {}, url);
     });
+
+    isLoading = vi.fn(() => false);
+    executeJavaScript = vi.fn(async (_script: string) => "ok");
 
     reload = vi.fn();
     reloadIgnoringCache = vi.fn();
@@ -395,17 +400,49 @@ describe("BrowserManager", () => {
 
   it("forwards browser-chrome shortcuts pressed inside embedded pages", async () => {
     const actions: string[] = [];
-    const shortcutManager = new BrowserManager(() => parent as any, () => undefined, (action) => actions.push(action));
+    const shortcutManager = new BrowserManager(() => parent as any, () => undefined, { onShortcut: (action) => actions.push(action) });
     await shortcutManager.openWebsite(website("site-a"));
     const contents = mocks.state.views[0].webContents;
     const prevented = vi.fn();
 
     contents.emit("before-input-event", { preventDefault: prevented }, { type: "keyDown", key: "r", control: true });
-    contents.emit("before-input-event", { preventDefault: prevented }, { type: "keyDown", key: "l", meta: true });
+    contents.emit("before-input-event", { preventDefault: prevented }, { type: "keyDown", key: "F5" });
     contents.emit("before-input-event", { preventDefault: prevented }, { type: "keyDown", key: "a" });
 
-    expect(actions).toEqual(["reload", "focus-address"]);
+    expect(actions).toEqual(["reload", "reload"]);
     expect(prevented).toHaveBeenCalledTimes(2);
+  });
+
+  it("registers a right-click context menu on every embedded page", async () => {
+    await manager.openWebsite(website("site-a"));
+    const contents = mocks.state.views[0].webContents;
+    expect(contents.handlers.get("context-menu")?.length ?? 0).toBeGreaterThan(0);
+  });
+
+  it("opens the target service and inserts a prompt for the Ask AI action", async () => {
+    const asked: Array<{ id: string; prompt: string }> = [];
+    const askManager = new BrowserManager(() => parent as any, () => undefined, {
+      onAskProvider: (provider, prompt) => asked.push({ id: provider.id, prompt })
+    });
+    const target = website("claude");
+    const injected = await askManager.askProvider(target, "Объясни фрагмент");
+    expect(injected).toBe(true);
+    const contents = mocks.state.views[0].webContents;
+    expect(contents.executeJavaScript).toHaveBeenCalledOnce();
+    expect(contents.executeJavaScript.mock.calls[0][0]).toContain("Объясни фрагмент");
+    expect(askManager.getState().tabs.map((tab) => tab.providerId)).toEqual(["claude"]);
+  });
+
+  it("returns false when the chat input cannot be found", async () => {
+    const failing = new BrowserManager(() => parent as any, () => undefined, { promptRetryDelaysMs: [0] });
+    const originalOpen = failing.openWebsite.bind(failing);
+    failing.openWebsite = async (provider) => {
+      const state = await originalOpen(provider);
+      mocks.state.views.at(-1).webContents.executeJavaScript = vi.fn(async () => "no-input");
+      return state;
+    };
+    const result = await failing.askProvider(website("claude"), "test");
+    expect(result).toBe(false);
   });
 
   it("publishes updated tab state for renderer subscribers", async () => {

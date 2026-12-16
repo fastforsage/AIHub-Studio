@@ -113,6 +113,7 @@ function categoryForHeading(heading: string, url: string, context = ""): string[
     categoryIds = audio.length > 0 ? audio : ["voice-generator", "music-generator"];
   } else if (/api|developer|inference|platform/.test(value)) categoryIds = ["api-providers"];
   else if (/\bide/.test(value)) categoryIds = ["many-in-one"];
+  else if (/writ|grammar|paraphras|rewrit|summar|translat|copywrit|\btext\b/.test(value)) categoryIds = ["writing-helper"];
   else if (/chat|assistant/.test(value)) categoryIds = ["chatbot"];
   else categoryIds = [];
   if (isChineseService(url)) categoryIds = [...new Set([...categoryIds, "cn-services"])];

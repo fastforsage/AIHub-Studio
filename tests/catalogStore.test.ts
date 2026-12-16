@@ -25,15 +25,15 @@ describe("CatalogStore", () => {
     const store = new CatalogStore(filePath);
     const initial = await store.initialize();
     expect(initial.categories.map((category) => category.name)).toEqual([
-      "chatbot", "music generator", "voice generator", "video generator",
-      "writing helper", "research assistant", "presentation maker",
-      "image generator", "many in one", "API providers and aggregators", "search",
-      "Chinese services", "Local AI"
+      "Чат-боты", "Генерация музыки", "Озвучка и голос", "Генерация видео",
+      "Помощник для текста", "Исследования", "Презентации",
+      "Генерация изображений", "Универсальные", "API и агрегаторы", "Поиск",
+      "Китайские сервисы", "Локальный AI"
     ]);
     expect(initial.providers.map((provider) => provider.name)).toContain("ChatGPT");
     expect(initial.providers.map((provider) => provider.name)).toContain("Claude");
-    expect(initial.providers).toHaveLength(49);
-    expect(initial.providers.filter((provider) => provider.enabled)).toHaveLength(14);
+    expect(initial.providers).toHaveLength(54);
+    expect(initial.providers.filter((provider) => provider.enabled)).toHaveLength(19);
 
     await store.transact((current) => addCategory(current, "Research", () => "research"));
 
@@ -73,9 +73,9 @@ describe("CatalogStore", () => {
 
     const store = new CatalogStore(filePath);
     const upgraded = await store.initialize();
-    expect(upgraded.catalogSeedVersion).toBe(7);
-    expect(upgraded.providers).toHaveLength(49);
-    expect(upgraded.providers.filter((provider) => provider.enabled)).toHaveLength(14);
+    expect(upgraded.catalogSeedVersion).toBe(8);
+    expect(upgraded.providers).toHaveLength(54);
+    expect(upgraded.providers.filter((provider) => provider.enabled)).toHaveLength(19);
     expect(upgraded.categories.some((category) => category.id === "api-providers")).toBe(true);
     expect(upgraded.categories.some((category) => category.id === "ru-cn-direct")).toBe(false);
     expect(upgraded.providers.find((provider) => provider.id === "mistral")?.categoryIds).toContain("api-providers");
@@ -105,14 +105,14 @@ describe("CatalogStore", () => {
 
     const store = new CatalogStore(filePath);
     const upgraded = await store.initialize();
-    expect(upgraded.catalogSeedVersion).toBe(7);
+    expect(upgraded.catalogSeedVersion).toBe(8);
     expect(upgraded.categories.some((category) => category.id === "cn-services")).toBe(true);
     expect(upgraded.providers.find((provider) => provider.id === "doubao")?.categoryIds).toEqual(["cn-services"]);
     expect(upgraded.providers.find((provider) => provider.id === "tencent-yuanbao")?.categoryIds).toEqual(["cn-services"]);
     expect(upgraded.providers.find((provider) => provider.id === "bothub")?.categoryIds).toContain("chatbot");
     expect(upgraded.providers.find((provider) => provider.id === "kling")?.categoryIds).toEqual(["video-generator", "cn-services"]);
     expect(upgraded.providers.find((provider) => provider.id === "modelscope")?.categoryIds).toEqual(["api-providers", "cn-services"]);
-    expect(upgraded.providers).toHaveLength(49);
+    expect(upgraded.providers).toHaveLength(54);
   });
 
   it("keeps a customized chatbot assignment during the seed 6 upgrade", async () => {
@@ -163,9 +163,9 @@ describe("CatalogStore", () => {
 
     const store = new CatalogStore(filePath);
     const upgraded = await store.initialize();
-    expect(upgraded.catalogSeedVersion).toBe(7);
+    expect(upgraded.catalogSeedVersion).toBe(8);
     expect(upgraded.providers.some((provider) => provider.id === "zai-chat")).toBe(false);
-    expect(upgraded.providers).toHaveLength(48);
+    expect(upgraded.providers).toHaveLength(53);
     expect(upgraded.categories.some((category) => category.id === "cn-services")).toBe(true);
     expect(upgraded.providers.find((provider) => provider.id === "doubao")?.categoryIds).toEqual(["cn-services"]);
   });
@@ -186,7 +186,7 @@ describe("CatalogStore", () => {
 
     const store = new CatalogStore(filePath);
     const migrated = await store.initialize();
-    expect(migrated.catalogSeedVersion).toBe(7);
+    expect(migrated.catalogSeedVersion).toBe(8);
     expect(migrated.categories.map((category) => category.id)).toEqual(defaults.categories.map((category) => category.id));
     expect(migrated.providers.find((provider) => provider.id === "chatgpt")?.enabled).toBe(true);
   });
@@ -209,12 +209,12 @@ describe("CatalogStore", () => {
 
     const store = new CatalogStore(filePath);
     const migrated = await store.initialize();
-    expect(migrated.catalogSeedVersion).toBe(7);
-    expect(migrated.providers).toHaveLength(49);
+    expect(migrated.catalogSeedVersion).toBe(8);
+    expect(migrated.providers).toHaveLength(54);
     expect(migrated.categories.some((category) => category.id === "chatbot")).toBe(true);
     expect(migrated.categories.some((category) => category.id === "dev")).toBe(false);
     const persisted = JSON.parse(await readFile(filePath, "utf8"));
-    expect(persisted.providers).toHaveLength(49);
+    expect(persisted.providers).toHaveLength(54);
   });
 
   it("merges the installed legacy catalog with the full catalog and preserves existing connections", async () => {
@@ -239,7 +239,7 @@ describe("CatalogStore", () => {
 
     const store = new CatalogStore(filePath);
     const migrated = await store.initialize();
-    expect(migrated.providers).toHaveLength(51);
+    expect(migrated.providers).toHaveLength(56);
     expect(migrated.providers.find((provider) => provider.id === "duckai")?.categoryIds).toContain("chatbot");
     expect(migrated.providers.find((provider) => provider.id === "gemma-local")?.categoryIds).toContain("local-ai");
     expect(migrated.providers.find((provider) => provider.id === "chatgpt")?.enabled).toBe(true);
@@ -247,9 +247,9 @@ describe("CatalogStore", () => {
     expect(migrated.providers.find((provider) => provider.id === "chatgpt")?.favorite).toBe(true);
     expect(migrated.providers.find((provider) => provider.id === "chatgpt")).toMatchObject({ type: "website", profileId: "legacy-chatgpt" });
     expect(migrated.categories.some((category) => category.id === "dev")).toBe(false);
-    expect(migrated.providers.filter((provider) => provider.enabled).length).toBe(16);
+    expect(migrated.providers.filter((provider) => provider.enabled).length).toBe(21);
     const persisted = JSON.parse(await readFile(filePath, "utf8"));
-    expect(persisted.providers).toHaveLength(51);
+    expect(persisted.providers).toHaveLength(56);
   });
 
 
@@ -309,7 +309,7 @@ describe("CatalogStore", () => {
 
     const store = new CatalogStore(filePath);
     const upgraded = await store.initialize();
-    expect(upgraded.providers).toHaveLength(60);
+    expect(upgraded.providers).toHaveLength(65);
     expect(upgraded.categories.some((category) => category.id === "api-providers")).toBe(true);
     expect(upgraded.providers.find((provider) => provider.id === "alice-ai")).toMatchObject({
       enabled: true
@@ -333,9 +333,9 @@ describe("CatalogStore", () => {
     }));
     const reloaded = new CatalogStore(filePath);
     const afterUserDeletion = await reloaded.initialize();
-    expect(afterUserDeletion.catalogSeedVersion).toBe(7);
+    expect(afterUserDeletion.catalogSeedVersion).toBe(8);
     expect(afterUserDeletion.providers.some((provider) => provider.id === "alice-ai")).toBe(false);
-    expect(afterUserDeletion.providers).toHaveLength(59);
+    expect(afterUserDeletion.providers).toHaveLength(64);
   });
 
   it("writes config with owner-only permissions", async () => {
@@ -372,6 +372,56 @@ describe("CatalogStore", () => {
     expect(await readFile(filePath, "utf8")).toBe("{broken json");
   });
 
+  it("renames untouched built-in categories to Russian on the seed 8 upgrade", async () => {
+    const filePath = await createTemporaryCatalogPath();
+    const { mkdir, writeFile } = await import("node:fs/promises");
+    const { dirname } = await import("node:path");
+    const { createDefaultCatalog } = await import("../src/catalog/catalogModel");
+    const current = createDefaultCatalog();
+    const previous = {
+      ...current,
+      catalogSeedVersion: 7,
+      categories: current.categories.map((category) => category.id === "music-generator"
+        ? { ...category, name: "Моя музыка" }
+        : category),
+      providers: current.providers.filter((provider) => !["deepl-write", "languagetool", "quillbot", "wordtune", "grammarly"].includes(provider.id))
+    };
+    await mkdir(dirname(filePath), { recursive: true });
+    await writeFile(filePath, JSON.stringify(previous), "utf8");
+
+    const store = new CatalogStore(filePath);
+    const upgraded = await store.initialize();
+    expect(upgraded.catalogSeedVersion).toBe(8);
+    const byId = (id: string) => upgraded.categories.find((category) => category.id === id);
+    expect(byId("chatbot")?.name).toBe("Чат-боты");
+    expect(byId("writing-helper")?.name).toBe("Помощник для текста");
+    expect(byId("api-providers")?.name).toBe("API и агрегаторы");
+    // A category renamed by the user keeps their wording, the id never changes.
+    expect(byId("music-generator")?.name).toBe("Моя музыка");
+    expect(upgraded.providers).toHaveLength(54);
+    expect(upgraded.providers.filter((provider) => provider.enabled)).toHaveLength(19);
+    const writing = upgraded.providers.filter((provider) => provider.categoryIds.includes("writing-helper"));
+    expect(writing.map((provider) => provider.id)).toEqual([
+      "deepl-write", "languagetool", "quillbot", "wordtune", "grammarly"
+    ]);
+  });
+
+  it("keeps user-renamed categories and does not restore deleted writing helpers on a seed 8 catalog", async () => {
+    const filePath = await createTemporaryCatalogPath();
+    const store = new CatalogStore(filePath);
+    await store.initialize();
+    await store.transact((current) => ({
+      ...current,
+      categories: current.categories.map((category) => category.id === "chatbot" ? { ...category, name: "Мои боты" } : category),
+      providers: current.providers.filter((provider) => provider.id !== "grammarly")
+    }));
+
+    const reloaded = new CatalogStore(filePath);
+    const loaded = await reloaded.initialize();
+    expect(loaded.categories.find((category) => category.id === "chatbot")?.name).toBe("Мои боты");
+    expect(loaded.providers.some((provider) => provider.id === "grammarly")).toBe(false);
+  });
+
   it("refreshes built-in service facts when upgrading a seed 6 catalog", async () => {
     const filePath = await createTemporaryCatalogPath();
     const { mkdir, writeFile } = await import("node:fs/promises");
@@ -393,8 +443,8 @@ describe("CatalogStore", () => {
 
     const store = new CatalogStore(filePath);
     const upgraded = await store.initialize();
-    expect(upgraded.catalogSeedVersion).toBe(7);
-    expect(upgraded.providers).toHaveLength(49);
+    expect(upgraded.catalogSeedVersion).toBe(8);
+    expect(upgraded.providers).toHaveLength(54);
     const claude = upgraded.providers.find((provider) => provider.id === "claude");
     expect(claude).toMatchObject({ name: "My Claude", enabled: false, favorite: true, accessTier: "freemium" });
     expect(claude?.pricing).toContain("Pro $20");

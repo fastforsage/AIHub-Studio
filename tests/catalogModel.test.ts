@@ -22,18 +22,19 @@ describe("catalog categories", () => {
   it("creates the default category set", () => {
     const catalog = createDefaultCatalog();
     expect(catalog.categories.map((category) => category.name)).toEqual([
-      "chatbot", "music generator", "voice generator", "video generator",
-      "writing helper", "research assistant", "presentation maker",
-      "image generator", "many in one", "API providers and aggregators", "search",
-      "Chinese services", "Local AI"
+      "Чат-боты", "Генерация музыки", "Озвучка и голос", "Генерация видео",
+      "Помощник для текста", "Исследования", "Презентации",
+      "Генерация изображений", "Универсальные", "API и агрегаторы", "Поиск",
+      "Китайские сервисы", "Локальный AI"
     ]);
     expect(catalog.providers.map((provider) => provider.name)).toContain("ChatGPT");
     expect(catalog.providers.map((provider) => provider.name)).toContain("Claude");
-    expect(catalog.providers).toHaveLength(49);
+    expect(catalog.providers).toHaveLength(54);
     expect(catalog.providers.filter((provider) => provider.enabled).map((provider) => provider.id)).toEqual([
       "chatgpt", "alice-ai", "gigachat", "claude", "gemini", "grok",
       "deepseek", "perplexity", "copilot", "mistral", "openrouter", "kimi",
-      "qwen", "google-ai-studio"
+      "qwen", "google-ai-studio", "deepl-write", "languagetool", "quillbot",
+      "wordtune", "grammarly"
     ]);
   });
 
@@ -75,6 +76,21 @@ describe("catalog categories", () => {
     expect(() => assertCatalogState(catalog)).not.toThrow();
   });
 
+  it("fills the writing helper category with built-in services", () => {
+    const catalog = createDefaultCatalog();
+    const category = catalog.categories.find((item) => item.id === "writing-helper");
+    expect(category?.name).toBe("Помощник для текста");
+    const writing = catalog.providers.filter((provider) => provider.categoryIds.includes("writing-helper"));
+    expect(writing.map((provider) => provider.id)).toEqual([
+      "deepl-write", "languagetool", "quillbot", "wordtune", "grammarly"
+    ]);
+    for (const provider of writing) {
+      expect(provider.enabled).toBe(true);
+      expect(provider.accessTier).toBe("freemium");
+      expect(provider.description, provider.id).toBeTruthy();
+    }
+  });
+
   it("keeps lesser-known Chinese services out of the chatbot category", () => {
     const catalog = createDefaultCatalog();
     const chinese = catalog.providers.filter((provider) => provider.categoryIds.includes("cn-services"));
@@ -97,7 +113,7 @@ describe("catalog categories", () => {
   });
 
   it("rejects duplicate category names case-insensitively", () => {
-    expect(() => addCategory(createDefaultCatalog(), "CHATBOT", id("new")))
+    expect(() => addCategory(createDefaultCatalog(), "ЧАТ-БОТЫ", id("new")))
       .toThrowError(CatalogError);
   });
 
